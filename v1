@@ -1,0 +1,1588 @@
+-- [[ EggGame Auto Tree Farm + Mutated Priority + ESP + GroundFruits + Noclip + WalkSpeed ]] --
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+local localPlayer = Players.LocalPlayer
+while not localPlayer do
+    task.wait(0.1)
+    localPlayer = Players.LocalPlayer
+end
+
+local function getGuiParent()
+    if type(gethui) == "function" then
+        local ok, res = pcall(gethui)
+        if ok and res then return res end
+    end
+    local okCore, coreGui = pcall(game.GetService, game, "CoreGui")
+    if okCore and coreGui then
+        local test = Instance.new("Folder")
+        local canParent = pcall(function() test.Parent = coreGui end)
+        test:Destroy()
+        if canParent then return coreGui end
+    end
+    return localPlayer:WaitForChild("PlayerGui")
+end
+
+local guiParent = getGuiParent()
+local oldGui = guiParent:FindFirstChild("TreeFarmUI")
+if oldGui then
+    oldGui:Destroy()
+end
+
+----------------------------------------------------------------------
+-- Helper สร้าง UI
+----------------------------------------------------------------------
+local function addCorner(parent, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius or 8)
+    c.Parent = parent
+    return c
+end
+
+local function addStroke(parent, color, thickness, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color or Color3.fromRGB(52, 56, 70)
+    s.Thickness = thickness or 1
+    s.Transparency = transparency or 0
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Parent = parent
+    return s
+end
+
+local function tweenProp(obj, props, time)
+    TweenService:Create(obj, TweenInfo.new(time or 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+end
+
+----------------------------------------------------------------------
+-- สร้าง UI หลัก
+----------------------------------------------------------------------
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "TreeFarmUI"
+screenGui.ResetOnSpawn = false
+screenGui.DisplayOrder = 999999999
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = guiParent
+
+local espFolder = Instance.new("Folder")
+espFolder.Name = "TreeESPFolder"
+espFolder.Parent = screenGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 276, 0, 382)
+frame.Position = UDim2.new(0.03, 0, 0.22, 0)
+frame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+frame.BorderSizePixel = 0
+frame.ClipsDescendants = true
+frame.Active = true
+frame.Draggable = true
+frame.Parent = screenGui
+addCorner(frame, 12)
+addStroke(frame, Color3.fromRGB(34, 197, 94), 1.2, 0.45)
+
+-- Header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 40)
+header.BackgroundColor3 = Color3.fromRGB(24, 27, 35)
+header.BorderSizePixel = 0
+header.Parent = frame
+addCorner(header, 12)
+
+local headerCover = Instance.new("Frame")
+headerCover.Size = UDim2.new(1, 0, 0, 12)
+headerCover.Position = UDim2.new(0, 0, 1, -12)
+headerCover.BackgroundColor3 = Color3.fromRGB(24, 27, 35)
+headerCover.BorderSizePixel = 0
+headerCover.Parent = header
+
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(1, 0, 0, 1)
+divider.Position = UDim2.new(0, 0, 1, -1)
+divider.BackgroundColor3 = Color3.fromRGB(45, 49, 64)
+divider.BorderSizePixel = 0
+divider.Parent = header
+
+local accentBar = Instance.new("Frame")
+accentBar.Size = UDim2.new(0, 4, 0, 18)
+accentBar.Position = UDim2.new(0, 14, 0.5, -9)
+accentBar.BackgroundColor3 = Color3.fromRGB(34, 197, 94)
+accentBar.BorderSizePixel = 0
+accentBar.Parent = header
+addCorner(accentBar, 4)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -96, 1, 0)
+title.Position = UDim2.new(0, 26, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Auto Chop & Fruit"
+title.TextColor3 = Color3.fromRGB(245, 247, 255)
+title.TextSize = 14
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 24, 0, 24)
+minBtn.Position = UDim2.new(1, -60, 0.5, -12)
+minBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+minBtn.Text = "-"
+minBtn.TextColor3 = Color3.fromRGB(200, 205, 220)
+minBtn.TextSize = 15
+minBtn.Font = Enum.Font.GothamBold
+minBtn.BorderSizePixel = 0
+minBtn.Parent = header
+addCorner(minBtn, 6)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 24, 0, 24)
+closeBtn.Position = UDim2.new(1, -30, 0.5, -12)
+closeBtn.BackgroundColor3 = Color3.fromRGB(60, 32, 38)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(248, 113, 113)
+closeBtn.TextSize = 11
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent = header
+addCorner(closeBtn, 6)
+
+-- Status Pill
+local statusBox = Instance.new("Frame")
+statusBox.Size = UDim2.new(0, 248, 0, 32)
+statusBox.Position = UDim2.new(0, 14, 0, 50)
+statusBox.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+statusBox.BorderSizePixel = 0
+statusBox.Parent = frame
+addCorner(statusBox, 8)
+addStroke(statusBox, Color3.fromRGB(45, 49, 64), 1, 0.2)
+
+local statusDot = Instance.new("Frame")
+statusDot.Size = UDim2.new(0, 8, 0, 8)
+statusDot.Position = UDim2.new(0, 11, 0.5, -4)
+statusDot.BackgroundColor3 = Color3.fromRGB(148, 163, 184)
+statusDot.BorderSizePixel = 0
+statusDot.Parent = statusBox
+addCorner(statusDot, 8)
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -34, 1, 0)
+statusLabel.Position = UDim2.new(0, 26, 0, 0)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Status: Idle"
+statusLabel.TextColor3 = Color3.fromRGB(215, 220, 235)
+statusLabel.TextSize = 11
+statusLabel.Font = Enum.Font.GothamMedium
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+statusLabel.Parent = statusBox
+
+-- Zone Selector Row
+local zoneTitle = Instance.new("TextLabel")
+zoneTitle.Size = UDim2.new(0, 248, 0, 16)
+zoneTitle.Position = UDim2.new(0, 14, 0, 90)
+zoneTitle.BackgroundTransparency = 1
+zoneTitle.Text = "SELECT ZONE"
+zoneTitle.TextColor3 = Color3.fromRGB(130, 138, 160)
+zoneTitle.TextSize = 10
+zoneTitle.Font = Enum.Font.GothamBold
+zoneTitle.TextXAlignment = Enum.TextXAlignment.Left
+zoneTitle.Parent = frame
+
+local zoneBox = Instance.new("Frame")
+zoneBox.Size = UDim2.new(0, 248, 0, 34)
+zoneBox.Position = UDim2.new(0, 14, 0, 108)
+zoneBox.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+zoneBox.BorderSizePixel = 0
+zoneBox.Parent = frame
+addCorner(zoneBox, 8)
+addStroke(zoneBox, Color3.fromRGB(45, 49, 64), 1, 0.2)
+
+local prevZoneBtn = Instance.new("TextButton")
+prevZoneBtn.Size = UDim2.new(0, 34, 0, 26)
+prevZoneBtn.Position = UDim2.new(0, 4, 0.5, -13)
+prevZoneBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+prevZoneBtn.Text = "<"
+prevZoneBtn.TextColor3 = Color3.fromRGB(230, 235, 245)
+prevZoneBtn.TextSize = 14
+prevZoneBtn.Font = Enum.Font.GothamBold
+prevZoneBtn.BorderSizePixel = 0
+prevZoneBtn.Parent = zoneBox
+addCorner(prevZoneBtn, 6)
+
+local zoneLabel = Instance.new("TextLabel")
+zoneLabel.Size = UDim2.new(1, -84, 1, 0)
+zoneLabel.Position = UDim2.new(0, 42, 0, 0)
+zoneLabel.BackgroundTransparency = 1
+zoneLabel.Text = "Zone1"
+zoneLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+zoneLabel.TextSize = 13
+zoneLabel.Font = Enum.Font.GothamBold
+zoneLabel.Parent = zoneBox
+
+local nextZoneBtn = Instance.new("TextButton")
+nextZoneBtn.Size = UDim2.new(0, 34, 0, 26)
+nextZoneBtn.Position = UDim2.new(1, -38, 0.5, -13)
+nextZoneBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+nextZoneBtn.Text = ">"
+nextZoneBtn.TextColor3 = Color3.fromRGB(230, 235, 245)
+nextZoneBtn.TextSize = 14
+nextZoneBtn.Font = Enum.Font.GothamBold
+nextZoneBtn.BorderSizePixel = 0
+nextZoneBtn.Parent = zoneBox
+addCorner(nextZoneBtn, 6)
+
+-- Main Toggle Button
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0, 248, 0, 42)
+toggleBtn.Position = UDim2.new(0, 14, 0, 152)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(220, 53, 69)
+toggleBtn.Text = "AUTO FARM : OFF  [F6]"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.TextSize = 13
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Parent = frame
+addCorner(toggleBtn, 9)
+local toggleStroke = addStroke(toggleBtn, Color3.fromRGB(248, 113, 113), 1, 0.4)
+
+-- Settings Row 1
+local moveModeBtn = Instance.new("TextButton")
+moveModeBtn.Size = UDim2.new(0, 121, 0, 32)
+moveModeBtn.Position = UDim2.new(0, 14, 0, 202)
+moveModeBtn.BackgroundColor3 = Color3.fromRGB(37, 99, 235)
+moveModeBtn.Text = "Move: Walk"
+moveModeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+moveModeBtn.TextSize = 11
+moveModeBtn.Font = Enum.Font.GothamBold
+moveModeBtn.BorderSizePixel = 0
+moveModeBtn.Parent = frame
+addCorner(moveModeBtn, 8)
+local moveStroke = addStroke(moveModeBtn, Color3.fromRGB(96, 165, 250), 1, 0.35)
+
+local equipBtn = Instance.new("TextButton")
+equipBtn.Size = UDim2.new(0, 121, 0, 32)
+equipBtn.Position = UDim2.new(0, 141, 0, 202)
+equipBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+equipBtn.Text = "Auto Equip: ON"
+equipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+equipBtn.TextSize = 11
+equipBtn.Font = Enum.Font.GothamBold
+equipBtn.BorderSizePixel = 0
+equipBtn.Parent = frame
+addCorner(equipBtn, 8)
+local equipStroke = addStroke(equipBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
+
+-- Settings Row 2
+local fruitBtn = Instance.new("TextButton")
+fruitBtn.Size = UDim2.new(0, 121, 0, 32)
+fruitBtn.Position = UDim2.new(0, 14, 0, 240)
+fruitBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+fruitBtn.Text = "Auto Fruit: ON"
+fruitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+fruitBtn.TextSize = 11
+fruitBtn.Font = Enum.Font.GothamBold
+fruitBtn.BorderSizePixel = 0
+fruitBtn.Parent = frame
+addCorner(fruitBtn, 8)
+local fruitStroke = addStroke(fruitBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
+
+local setSpotBtn = Instance.new("TextButton")
+setSpotBtn.Size = UDim2.new(0, 121, 0, 32)
+setSpotBtn.Position = UDim2.new(0, 141, 0, 240)
+setSpotBtn.BackgroundColor3 = Color3.fromRGB(217, 119, 6)
+setSpotBtn.Text = "Set Return Spot"
+setSpotBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+setSpotBtn.TextSize = 11
+setSpotBtn.Font = Enum.Font.GothamBold
+setSpotBtn.BorderSizePixel = 0
+setSpotBtn.Parent = frame
+addCorner(setSpotBtn, 8)
+addStroke(setSpotBtn, Color3.fromRGB(251, 191, 36), 1, 0.35)
+
+-- Settings Row 3 (Noclip + WalkSpeed)
+local noclipBtn = Instance.new("TextButton")
+noclipBtn.Size = UDim2.new(0, 90, 0, 32)
+noclipBtn.Position = UDim2.new(0, 14, 0, 278)
+noclipBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+noclipBtn.Text = "Noclip: ON"
+noclipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipBtn.TextSize = 11
+noclipBtn.Font = Enum.Font.GothamBold
+noclipBtn.BorderSizePixel = 0
+noclipBtn.Parent = frame
+addCorner(noclipBtn, 8)
+local noclipStroke = addStroke(noclipBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
+
+local speedBoxContainer = Instance.new("Frame")
+speedBoxContainer.Size = UDim2.new(0, 152, 0, 32)
+speedBoxContainer.Position = UDim2.new(0, 110, 0, 278)
+speedBoxContainer.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+speedBoxContainer.BorderSizePixel = 0
+speedBoxContainer.Parent = frame
+addCorner(speedBoxContainer, 8)
+addStroke(speedBoxContainer, Color3.fromRGB(45, 49, 64), 1, 0.2)
+
+local speedToggleBtn = Instance.new("TextButton")
+speedToggleBtn.Size = UDim2.new(0, 56, 0, 24)
+speedToggleBtn.Position = UDim2.new(0, 4, 0.5, -12)
+speedToggleBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+speedToggleBtn.Text = "Spd: ON"
+speedToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedToggleBtn.TextSize = 10
+speedToggleBtn.Font = Enum.Font.GothamBold
+speedToggleBtn.BorderSizePixel = 0
+speedToggleBtn.Parent = speedBoxContainer
+addCorner(speedToggleBtn, 6)
+
+local speedMinusBtn = Instance.new("TextButton")
+speedMinusBtn.Size = UDim2.new(0, 22, 0, 24)
+speedMinusBtn.Position = UDim2.new(0, 64, 0.5, -12)
+speedMinusBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+speedMinusBtn.Text = "-"
+speedMinusBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+speedMinusBtn.TextSize = 13
+speedMinusBtn.Font = Enum.Font.GothamBold
+speedMinusBtn.BorderSizePixel = 0
+speedMinusBtn.Parent = speedBoxContainer
+addCorner(speedMinusBtn, 6)
+
+local speedInput = Instance.new("TextBox")
+speedInput.Size = UDim2.new(0, 34, 0, 24)
+speedInput.Position = UDim2.new(0, 89, 0.5, -12)
+speedInput.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+speedInput.Text = "32"
+speedInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedInput.TextSize = 11
+speedInput.Font = Enum.Font.GothamBold
+speedInput.ClearTextOnFocus = false
+speedInput.BorderSizePixel = 0
+speedInput.Parent = speedBoxContainer
+addCorner(speedInput, 6)
+
+local speedPlusBtn = Instance.new("TextButton")
+speedPlusBtn.Size = UDim2.new(0, 22, 0, 24)
+speedPlusBtn.Position = UDim2.new(0, 126, 0.5, -12)
+speedPlusBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+speedPlusBtn.Text = "+"
+speedPlusBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+speedPlusBtn.TextSize = 13
+speedPlusBtn.Font = Enum.Font.GothamBold
+speedPlusBtn.BorderSizePixel = 0
+speedPlusBtn.Parent = speedBoxContainer
+addCorner(speedPlusBtn, 6)
+
+-- Settings Row 4 (Mutated First + ESP)
+local mutatedBtn = Instance.new("TextButton")
+mutatedBtn.Size = UDim2.new(0, 121, 0, 32)
+mutatedBtn.Position = UDim2.new(0, 14, 0, 316)
+mutatedBtn.BackgroundColor3 = Color3.fromRGB(217, 119, 6)
+mutatedBtn.Text = "Mutated 1st: ON"
+mutatedBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+mutatedBtn.TextSize = 11
+mutatedBtn.Font = Enum.Font.GothamBold
+mutatedBtn.BorderSizePixel = 0
+mutatedBtn.Parent = frame
+addCorner(mutatedBtn, 8)
+local mutatedStroke = addStroke(mutatedBtn, Color3.fromRGB(251, 191, 36), 1, 0.35)
+
+local espBtn = Instance.new("TextButton")
+espBtn.Size = UDim2.new(0, 121, 0, 32)
+espBtn.Position = UDim2.new(0, 141, 0, 316)
+espBtn.BackgroundColor3 = Color3.fromRGB(14, 165, 233)
+espBtn.Text = "ESP: ON"
+espBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+espBtn.TextSize = 11
+espBtn.Font = Enum.Font.GothamBold
+espBtn.BorderSizePixel = 0
+espBtn.Parent = frame
+addCorner(espBtn, 8)
+local espStroke = addStroke(espBtn, Color3.fromRGB(56, 189, 248), 1, 0.35)
+
+local hintLabel = Instance.new("TextLabel")
+hintLabel.Size = UDim2.new(0, 248, 0, 20)
+hintLabel.Position = UDim2.new(0, 14, 0, 354)
+hintLabel.BackgroundTransparency = 1
+hintLabel.Text = "Drag header to move  •  [F6] Toggle  •  [-] Fold"
+hintLabel.TextColor3 = Color3.fromRGB(105, 112, 132)
+hintLabel.TextSize = 10
+hintLabel.Font = Enum.Font.GothamMedium
+hintLabel.Parent = frame
+
+----------------------------------------------------------------------
+-- ลอจิกตรวจจับต้นไม้ติดสถานะ (Mutation/Status) + ESP + Auto Farm
+----------------------------------------------------------------------
+local isFarming = false
+local isMinimized = false
+local useWalkMode = true
+local autoEquip = true
+local autoCollectFruit = true
+local noclipEnabled = true
+local walkSpeedEnabled = true
+local prioritizeMutated = true
+local espEnabled = true
+local targetWalkSpeed = 32
+local farmRunId = 0
+
+local CHOP_RANGE = 11
+local STAND_DISTANCE = 4.5
+local CHOP_INTERVAL = 0.18
+local TWEEN_SPEED = 45
+local ZONE_SCAN_PAD = 20
+
+local zoneList = {}
+local selectedZoneIdx = 1
+local ignoredTrees = {}
+local ignoredFruits = {}
+local zoneBoundsCache = {}
+local espEntries = {}
+local safeReturnPos = nil
+local customSpotSet = false
+
+local function setStatus(text, dotColor)
+    if not screenGui.Parent then return end
+    statusLabel.Text = text
+    if dotColor then
+        tweenProp(statusDot, { BackgroundColor3 = dotColor }, 0.15)
+    end
+end
+
+local function getCharacterParts()
+    local char = localPlayer.Character
+    if not char then return nil, nil, nil end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    return char, hrp, hum
+end
+
+local function restoreCollision()
+    local char = localPlayer.Character
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            local n = part.Name
+            if n == "HumanoidRootPart" or n == "Torso" or n == "UpperTorso" or n == "LowerTorso" or n == "Head" then
+                part.CanCollide = true
+            end
+        end
+    end
+end
+
+local steppedConn
+steppedConn = RunService.Stepped:Connect(function()
+    if not screenGui.Parent then
+        steppedConn:Disconnect()
+        return
+    end
+
+    local char, _, hum = getCharacterParts()
+    if not char then return end
+
+    if noclipEnabled then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+    end
+
+    if walkSpeedEnabled and hum and hum.Health > 0 then
+        if hum.WalkSpeed ~= targetWalkSpeed then
+            hum.WalkSpeed = targetWalkSpeed
+        end
+    end
+end)
+
+local function isChristmasProp(obj)
+    if not obj then return false end
+    local lobby = workspace:FindFirstChild("Lobby")
+    local christmas = lobby and lobby:FindFirstChild("Christmas")
+    if christmas and (obj == christmas or obj:IsDescendantOf(christmas)) then
+        return true
+    end
+    return false
+end
+
+local function detectInitialSafeSpot()
+    local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
+    if spawn then
+        safeReturnPos = spawn.Position + Vector3.new(0, 3, 0)
+        return
+    end
+    local _, hrp = getCharacterParts()
+    if hrp then
+        safeReturnPos = hrp.Position
+    end
+end
+detectInitialSafeSpot()
+
+local function getTreePart(tree)
+    if not tree then return nil end
+    return tree:FindFirstChild("TrunkBase")
+        or tree:FindFirstChild("TrunkTop")
+        or tree.PrimaryPart
+        or tree:FindFirstChildWhichIsA("BasePart")
+end
+
+local function isTreeAlive(tree)
+    if not tree or not tree.Parent or isChristmasProp(tree) then
+        return false
+    end
+    local lobby = workspace:FindFirstChild("Lobby")
+    local treeZones = lobby and lobby:FindFirstChild("TreeZones")
+    if treeZones and not tree:IsDescendantOf(treeZones) then
+        return false
+    end
+    local part = getTreePart(tree)
+    if not part or not part:IsDescendantOf(workspace) then
+        return false
+    end
+    if part.Transparency >= 0.99 then
+        return false
+    end
+    local hp = tree:GetAttribute("Health") or tree:GetAttribute("HP")
+    if type(hp) == "number" and hp <= 0 then
+        return false
+    end
+    return true
+end
+
+-- ตรวจจับว่าต้นไม้ติดสถานะ/กลายพันธุ์หรือไม่ (Attributes / Value / Particle / Light / Special Material)
+local MUTATION_KEYS = { "mutat", "variant", "status", "effect", "trait", "weather", "aura", "modifier", "shiny" }
+local IGNORED_FX_NAMES = { "hit", "chop", "wood", "chip", "break", "damage", "swing" }
+
+local function hasAnyKeyword(str, list)
+    local lower = str:lower()
+    for _, kw in ipairs(list) do
+        if lower:find(kw, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function checkContainerAttributes(obj)
+    if not obj then return nil end
+    for k, v in pairs(obj:GetAttributes()) do
+        if hasAnyKeyword(k, MUTATION_KEYS) then
+            if type(v) == "string" and v ~= "" then
+                local lv = v:lower()
+                if lv ~= "normal" and lv ~= "none" and lv ~= "default" then
+                    return v
+                end
+            elseif type(v) == "boolean" and v == true then
+                return k
+            end
+        end
+    end
+    return nil
+end
+
+local function getTreeMutation(tree)
+    if not tree or not tree.Parent then return nil end
+
+    -- 1. เช็ก Attribute บนตัวต้นไม้และผลไม้ที่ห้อยอยู่ (HangingFruit)
+    local attrMatch = checkContainerAttributes(tree)
+    if attrMatch then return attrMatch end
+
+    local hanging = tree:FindFirstChild("HangingFruit")
+    if hanging then
+        attrMatch = checkContainerAttributes(hanging)
+        if attrMatch then return attrMatch end
+    end
+
+    -- 2. เช็ก Value Objects หรือ Visual Status Effects (ParticleEmitter, Sparkles, PointLight, Fire, Special Material)
+    for _, desc in ipairs(tree:GetDescendants()) do
+        if (desc:IsA("StringValue") or desc:IsA("BoolValue")) and hasAnyKeyword(desc.Name, MUTATION_KEYS) then
+            if desc:IsA("StringValue") and desc.Value ~= "" then
+                local lv = desc.Value:lower()
+                if lv ~= "normal" and lv ~= "none" and lv ~= "default" then
+                    return desc.Value
+                end
+            elseif desc:IsA("BoolValue") and desc.Value == true then
+                return desc.Name
+            end
+        elseif desc:IsA("ParticleEmitter") and desc.Enabled then
+            if not hasAnyKeyword(desc.Name, IGNORED_FX_NAMES) then
+                local pname = desc.Name
+                if pname ~= "ParticleEmitter" then
+                    return pname
+                end
+                return "Status"
+            end
+        elseif (desc:IsA("Sparkles") or desc:IsA("Fire") or desc:IsA("PointLight")) and desc.Enabled then
+            return desc.Name ~= desc.ClassName and desc.Name or "Status"
+        elseif desc:IsA("BasePart") and (desc.Name:find("Canopy") or (hanging and desc:IsDescendantOf(hanging))) then
+            if desc.Material == Enum.Material.Neon
+                or desc.Material == Enum.Material.Ice
+                or desc.Material == Enum.Material.Glass
+                or desc.Material == Enum.Material.ForceField then
+                return tostring(desc.Material.Name)
+            end
+        end
+    end
+
+    return nil
+end
+
+local function getMutationColor(mutText)
+    local m = (mutText or ""):lower()
+    if m:find("gold") then return Color3.fromRGB(250, 204, 21) end
+    if m:find("ice") or m:find("froz") or m:find("snow") or m:find("wet") or m:find("water") or m:find("diamond") then
+        return Color3.fromRGB(56, 189, 248)
+    end
+    if m:find("choc") then return Color3.fromRGB(180, 110, 65) end
+    if m:find("rain") or m:find("neon") then return Color3.fromRGB(232, 121, 249) end
+    return Color3.fromRGB(251, 146, 60)
+end
+
+----------------------------------------------------------------------
+-- ระบบ ESP ต้นไม้ติดสถานะ
+----------------------------------------------------------------------
+local function removeTreeESP(tree)
+    local entry = espEntries[tree]
+    if entry then
+        if entry.highlight then entry.highlight:Destroy() end
+        if entry.billboard then entry.billboard:Destroy() end
+        espEntries[tree] = nil
+    end
+end
+
+local function clearAllESP()
+    for tree in pairs(espEntries) do
+        removeTreeESP(tree)
+    end
+    espFolder:ClearAllChildren()
+end
+
+local function updateESP()
+    if not espEnabled or not screenGui.Parent then
+        clearAllESP()
+        return
+    end
+
+    local lobby = workspace:FindFirstChild("Lobby")
+    local treeZones = lobby and lobby:FindFirstChild("TreeZones")
+    if not treeZones then return end
+
+    local _, hrp = getCharacterParts()
+    local activeTrees = {}
+
+    for _, zone in ipairs(treeZones:GetChildren()) do
+        local treesFolder = zone:FindFirstChild("Trees")
+        if treesFolder then
+            for _, tree in ipairs(treesFolder:GetChildren()) do
+                if isTreeAlive(tree) then
+                    local mut = getTreeMutation(tree)
+                    if mut then
+                        activeTrees[tree] = true
+                        local part = getTreePart(tree)
+                        local color = getMutationColor(mut)
+                        local distNum = hrp and part and math.floor((hrp.Position - part.Position).Magnitude) or 0
+
+                        local entry = espEntries[tree]
+                        if not entry then
+                            local hl = Instance.new("Highlight")
+                            hl.Adornee = tree
+                            hl.FillColor = color
+                            hl.OutlineColor = color
+                            hl.FillTransparency = 0.72
+                            hl.OutlineTransparency = 0
+                            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                            hl.Parent = espFolder
+
+                            local bb = Instance.new("BillboardGui")
+                            bb.Adornee = part
+                            bb.Size = UDim2.new(0, 180, 0, 36)
+                            bb.StudsOffset = Vector3.new(0, 12, 0)
+                            bb.AlwaysOnTop = true
+                            bb.Parent = espFolder
+
+                            local bg = Instance.new("Frame")
+                            bg.Size = UDim2.new(1, 0, 1, 0)
+                            bg.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
+                            bg.BackgroundTransparency = 0.2
+                            bg.BorderSizePixel = 0
+                            bg.Parent = bb
+                            addCorner(bg, 6)
+                            local bgStroke = addStroke(bg, color, 1.4, 0)
+
+                            local lbl = Instance.new("TextLabel")
+                            lbl.Size = UDim2.new(1, -8, 1, 0)
+                            lbl.Position = UDim2.new(0, 4, 0, 0)
+                            lbl.BackgroundTransparency = 1
+                            lbl.TextColor3 = color
+                            lbl.TextSize = 11
+                            lbl.Font = Enum.Font.GothamBold
+                            lbl.Parent = bg
+
+                            entry = { highlight = hl, billboard = bb, label = lbl, stroke = bgStroke }
+                            espEntries[tree] = entry
+                        end
+
+                        entry.highlight.Adornee = tree
+                        entry.billboard.Adornee = part
+                        entry.label.Text = string.format("[%s] %s (%s) • %dm", mut, tree.Name, zone.Name, distNum)
+                    end
+                end
+            end
+        end
+    end
+
+    for tree in pairs(espEntries) do
+        if not activeTrees[tree] then
+            removeTreeESP(tree)
+        end
+    end
+end
+
+task.spawn(function()
+    while screenGui.Parent do
+        pcall(updateESP)
+        task.wait(0.6)
+    end
+    clearAllESP()
+end)
+
+----------------------------------------------------------------------
+-- ขอบเขตโซนและระบบเดินเก็บ/ตัด
+----------------------------------------------------------------------
+local function isInsidePartXZ(pos, part, pad)
+    local rel = part.CFrame:PointToObjectSpace(pos)
+    local halfX = (part.Size.X * 0.5) + (pad or 0)
+    local halfZ = (part.Size.Z * 0.5) + (pad or 0)
+    return math.abs(rel.X) <= halfX and math.abs(rel.Z) <= halfZ
+end
+
+local function getZoneBounds(zone)
+    if not zone then return nil end
+    if zoneBoundsCache[zone] then
+        return zoneBoundsCache[zone]
+    end
+
+    local minX, maxX = math.huge, -math.huge
+    local minZ, maxZ = math.huge, -math.huge
+    local count = 0
+
+    local sources = {
+        zone:FindFirstChild("Ground"),
+        zone:FindFirstChild("TreeSpots"),
+        zone:FindFirstChild("Trees"),
+    }
+    for _, src in ipairs(sources) do
+        if src then
+            if src:IsA("BasePart") then
+                local p = src.Position
+                local s = src.Size * 0.5
+                minX = math.min(minX, p.X - s.X)
+                maxX = math.max(maxX, p.X + s.X)
+                minZ = math.min(minZ, p.Z - s.Z)
+                maxZ = math.max(maxZ, p.Z + s.Z)
+                count = count + 1
+            else
+                for _, obj in ipairs(src:GetDescendants()) do
+                    if obj:IsA("BasePart") then
+                        local p = obj.Position
+                        local s = obj.Size * 0.5
+                        minX = math.min(minX, p.X - s.X)
+                        maxX = math.max(maxX, p.X + s.X)
+                        minZ = math.min(minZ, p.Z - s.Z)
+                        maxZ = math.max(maxZ, p.Z + s.Z)
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+
+    if count == 0 then return nil end
+
+    local bounds = { minX = minX, maxX = maxX, minZ = minZ, maxZ = maxZ }
+    zoneBoundsCache[zone] = bounds
+    return bounds
+end
+
+local function distToBounds2D(pos, b)
+    local dx = math.max(b.minX - pos.X, 0, pos.X - b.maxX)
+    local dz = math.max(b.minZ - pos.Z, 0, pos.Z - b.maxZ)
+    return math.sqrt(dx * dx + dz * dz)
+end
+
+local function isPositionInTargetZone(pos, targetZone)
+    if not targetZone then return true end
+
+    local lobby = workspace:FindFirstChild("Lobby")
+    local treeZones = lobby and lobby:FindFirstChild("TreeZones")
+
+    local targetGround = targetZone:FindFirstChild("Ground")
+    if targetGround and targetGround:IsA("BasePart") then
+        if not isInsidePartXZ(pos, targetGround, ZONE_SCAN_PAD) then
+            return false
+        end
+        if treeZones then
+            for _, otherZone in ipairs(treeZones:GetChildren()) do
+                if otherZone ~= targetZone then
+                    local og = otherZone:FindFirstChild("Ground")
+                    if og and og:IsA("BasePart") and isInsidePartXZ(pos, og, 0) then
+                        return false
+                    end
+                end
+            end
+        end
+        return true
+    end
+
+    local targetBounds = getZoneBounds(targetZone)
+    if not targetBounds then return true end
+
+    local targetDist = distToBounds2D(pos, targetBounds)
+    if targetDist > ZONE_SCAN_PAD + 10 then
+        return false
+    end
+
+    if treeZones then
+        for _, otherZone in ipairs(treeZones:GetChildren()) do
+            if otherZone ~= targetZone then
+                local ob = getZoneBounds(otherZone)
+                if ob and distToBounds2D(pos, ob) < targetDist then
+                    return false
+                end
+            end
+        end
+    end
+
+    return true
+end
+
+local function refreshZoneList()
+    local lobby = workspace:FindFirstChild("Lobby")
+    local treeZones = lobby and lobby:FindFirstChild("TreeZones")
+    local list = {}
+
+    if treeZones then
+        for _, zone in ipairs(treeZones:GetChildren()) do
+            if zone:FindFirstChild("Trees") or zone.Name:match("^Zone") then
+                table.insert(list, zone.Name)
+            end
+        end
+    end
+
+    table.sort(list, function(a, b)
+        local na = tonumber(a:match("%d+")) or 999
+        local nb = tonumber(b:match("%d+")) or 999
+        if na ~= nb then return na < nb end
+        return a < b
+    end)
+
+    if #list == 0 then
+        list = { "Zone1" }
+    end
+    table.insert(list, "All Zones")
+    zoneList = list
+
+    if selectedZoneIdx > #zoneList then
+        selectedZoneIdx = 1
+    end
+    zoneLabel.Text = zoneList[selectedZoneIdx]
+end
+refreshZoneList()
+
+local function equipAxe()
+    if not autoEquip then return end
+    local char, _, hum = getCharacterParts()
+    if not char or not hum or hum.Health <= 0 then return end
+
+    local currentTool = char:FindFirstChildOfClass("Tool")
+    if currentTool and currentTool.Name:lower():find("axe") then
+        return
+    end
+
+    local backpack = localPlayer:FindFirstChild("Backpack")
+    if not backpack then return end
+
+    local chosenTool = nil
+    for _, item in ipairs(backpack:GetChildren()) do
+        if item:IsA("Tool") and item.Name:lower():find("axe") then
+            chosenTool = item
+            break
+        end
+    end
+
+    if chosenTool then
+        pcall(function() hum:EquipTool(chosenTool) end)
+    end
+end
+
+local function getSelectedZones()
+    local lobby = workspace:FindFirstChild("Lobby")
+    local treeZones = lobby and lobby:FindFirstChild("TreeZones")
+    if not treeZones then return {} end
+
+    local choice = zoneList[selectedZoneIdx]
+    local zones = {}
+
+    if choice == "All Zones" then
+        for _, zone in ipairs(treeZones:GetChildren()) do
+            if zone:FindFirstChild("Trees") then
+                table.insert(zones, zone)
+            end
+        end
+    else
+        local zone = treeZones:FindFirstChild(choice)
+        if zone then
+            table.insert(zones, zone)
+        end
+    end
+
+    return zones
+end
+
+-- หาต้นไม้ (หาก Mutated 1st เปิดอยู่ จะเลือกต้นติดสถานะใกล้สุดก่อนเสมอ)
+local function getClosestTree()
+    local _, hrp = getCharacterParts()
+    if not hrp then return nil, nil, nil, nil end
+
+    local zones = getSelectedZones()
+    local now = os.clock()
+
+    local bestMutTree, bestMutPart, bestMutZone, bestMutName = nil, nil, nil, nil
+    local minMutDist = math.huge
+
+    local bestNormTree, bestNormPart, bestNormZone = nil, nil, nil
+    local minNormDist = math.huge
+
+    for _, zone in ipairs(zones) do
+        local folder = zone:FindFirstChild("Trees")
+        if folder then
+            for _, tree in ipairs(folder:GetChildren()) do
+                local skipUntil = ignoredTrees[tree]
+                if (not skipUntil or now > skipUntil) and isTreeAlive(tree) then
+                    local part = getTreePart(tree)
+                    if part then
+                        local dist = (hrp.Position - part.Position).Magnitude
+                        local mut = prioritizeMutated and getTreeMutation(tree) or nil
+                        if mut then
+                            if dist < minMutDist then
+                                minMutDist = dist
+                                bestMutTree = tree
+                                bestMutPart = part
+                                bestMutZone = zone
+                                bestMutName = mut
+                            end
+                        else
+                            if dist < minNormDist then
+                                minNormDist = dist
+                                bestNormTree = tree
+                                bestNormPart = part
+                                bestNormZone = zone
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if bestMutTree then
+        return bestMutTree, bestMutPart, bestMutZone, bestMutName
+    end
+    return bestNormTree, bestNormPart, bestNormZone, nil
+end
+
+local function computeStandPosition(hrp, targetPos, distance)
+    local flatDiff = Vector3.new(hrp.Position.X - targetPos.X, 0, hrp.Position.Z - targetPos.Z)
+    local dir = flatDiff.Magnitude > 0.1 and flatDiff.Unit or Vector3.new(0, 0, 1)
+    return Vector3.new(
+        targetPos.X + dir.X * distance,
+        hrp.Position.Y,
+        targetPos.Z + dir.Z * distance
+    )
+end
+
+local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, validateFn, stopEarlyFn)
+    local _, hrp, hum = getCharacterParts()
+    if not hrp or not hum then return false end
+
+    if useWalkMode then
+        local lastDist = math.huge
+        local stuckTimer = 0
+        local totalTimer = 0
+
+        while isFarming and currentRun == farmRunId and screenGui.Parent do
+            if validateFn and not validateFn() then return false end
+            if stopEarlyFn and stopEarlyFn() then return true end
+
+            local _, curHrp, curHum = getCharacterParts()
+            if not curHrp or not curHum or curHum.Health <= 0 then return false end
+
+            local targetPos = getTargetPosFn()
+            if not targetPos then return false end
+
+            local flatDist = (Vector3.new(curHrp.Position.X, 0, curHrp.Position.Z) - Vector3.new(targetPos.X, 0, targetPos.Z)).Magnitude
+            if flatDist <= stopDist then
+                return true
+            end
+
+            curHum:MoveTo(targetPos)
+            task.wait(0.22)
+            totalTimer = totalTimer + 0.22
+
+            if stopEarlyFn and stopEarlyFn() then return true end
+
+            if lastDist - flatDist < 0.8 then
+                stuckTimer = stuckTimer + 0.22
+                if (not noclipEnabled and stuckTimer >= 1.1) or stuckTimer >= 2.2 then
+                    curHum.Jump = true
+                    stuckTimer = 0
+                end
+            else
+                stuckTimer = 0
+            end
+            lastDist = flatDist
+
+            if totalTimer >= maxTime then
+                return false
+            end
+        end
+        return false
+    else
+        local targetPos = getTargetPosFn()
+        if not targetPos then return false end
+
+        local destCFrame = CFrame.new(targetPos.X, hrp.Position.Y, targetPos.Z)
+        local dist = (hrp.Position - destCFrame.Position).Magnitude
+        local duration = math.clamp(dist / TWEEN_SPEED, 0.05, 6)
+
+        local tw = TweenService:Create(hrp, TweenInfo.new(duration, Enum.EasingStyle.Linear), { CFrame = destCFrame })
+        tw:Play()
+
+        local done = false
+        local conn
+        conn = tw.Completed:Connect(function()
+            done = true
+            conn:Disconnect()
+        end)
+
+        while not done and isFarming and currentRun == farmRunId and screenGui.Parent do
+            if validateFn and not validateFn() then
+                tw:Cancel()
+                return false
+            end
+            if stopEarlyFn and stopEarlyFn() then
+                tw:Cancel()
+                return true
+            end
+            task.wait(0.05)
+        end
+
+        if not done then
+            tw:Cancel()
+        end
+        return true
+    end
+end
+
+local function isMyOrPublicFruit(fruit)
+    local ownerId = fruit:GetAttribute("OwnerId") or fruit:GetAttribute("UserId") or fruit:GetAttribute("PlayerId")
+    if type(ownerId) == "number" and ownerId ~= 0 and ownerId ~= localPlayer.UserId then
+        return false
+    end
+    local ownerName = fruit:GetAttribute("Owner") or fruit:GetAttribute("Player")
+    if type(ownerName) == "string" and ownerName ~= "" and ownerName ~= localPlayer.Name then
+        return false
+    end
+    return true
+end
+
+local function getFruitBasePart(fruit)
+    if not fruit then return nil end
+    if fruit:IsA("BasePart") then return fruit end
+    if fruit:IsA("Model") and fruit.PrimaryPart then return fruit.PrimaryPart end
+    return fruit:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function findAnyFruitInSelectedZones()
+    local _, hrp = getCharacterParts()
+    if not hrp then return nil, nil, nil end
+
+    local groundFruits = workspace:FindFirstChild("GroundFruits")
+    if not groundFruits then return nil, nil, nil end
+
+    local choice = zoneList[selectedZoneIdx]
+    local zones = getSelectedZones()
+    local bestFruit, bestPart, bestZone = nil, nil, nil
+    local minDist = math.huge
+    local now = os.clock()
+
+    for _, fruit in ipairs(groundFruits:GetChildren()) do
+        local skipUntil = ignoredFruits[fruit]
+        if (not skipUntil or now > skipUntil) and isMyOrPublicFruit(fruit) then
+            local part = getFruitBasePart(fruit)
+            if part and part:IsDescendantOf(workspace) then
+                local matchedZone = nil
+                if choice == "All Zones" then
+                    matchedZone = zones[1]
+                else
+                    for _, z in ipairs(zones) do
+                        if isPositionInTargetZone(part.Position, z) then
+                            matchedZone = z
+                            break
+                        end
+                    end
+                end
+
+                if matchedZone or choice == "All Zones" then
+                    local dist = (hrp.Position - part.Position).Magnitude
+                    if dist < minDist then
+                        minDist = dist
+                        bestFruit = fruit
+                        bestPart = part
+                        bestZone = matchedZone
+                    end
+                end
+            end
+        end
+    end
+
+    return bestFruit, bestPart, bestZone
+end
+
+local function triggerPrompt(prompt)
+    if not prompt or not prompt.Parent or not prompt.Enabled then return false end
+    if type(fireproximityprompt) == "function" then
+        local ok = pcall(fireproximityprompt, prompt)
+        if ok then return true end
+    end
+    pcall(function()
+        prompt:InputHoldBegin()
+        task.wait((prompt.HoldDuration or 0) + 0.1)
+        prompt:InputHoldEnd()
+    end)
+    return true
+end
+
+local function hasSecuredNotification()
+    local pGui = localPlayer:FindFirstChild("PlayerGui")
+    if not pGui then return false end
+    for _, obj in ipairs(pGui:GetDescendants()) do
+        if obj:IsA("TextLabel") and obj.Visible and obj.Text then
+            if obj.Text:lower():find("secured") then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, currentRun)
+    local zoneText = targetZone and targetZone.Name or ""
+    setStatus("Priority 1: Pick " .. fruitObj.Name .. (zoneText ~= "" and (" (" .. zoneText .. ")") or ""), Color3.fromRGB(245, 158, 11))
+
+    local arrived = moveToTarget(
+        function()
+            return fruitPart and fruitPart.Parent and fruitPart.Position or nil
+        end,
+        6,
+        18,
+        currentRun,
+        function()
+            return fruitObj and fruitObj.Parent ~= nil
+        end,
+        nil
+    )
+
+    if not arrived or not isFarming or currentRun ~= farmRunId or not screenGui.Parent then
+        if fruitObj and fruitObj.Parent then
+            ignoredFruits[fruitObj] = os.clock() + 4
+        end
+        return
+    end
+
+    local prompt = nil
+    for _ = 1, 4 do
+        if not fruitObj.Parent or not isFarming or currentRun ~= farmRunId then break end
+        prompt = fruitObj:FindFirstChildWhichIsA("ProximityPrompt", true)
+        if prompt and prompt.Enabled then
+            break
+        end
+        task.wait(0.1)
+    end
+
+    if prompt and prompt.Enabled then
+        triggerPrompt(prompt)
+        task.wait(0.35)
+        if fruitObj.Parent and prompt.Parent and prompt.Enabled and isFarming and currentRun == farmRunId then
+            triggerPrompt(prompt)
+            task.wait(0.35)
+        end
+    end
+
+    if fruitObj and fruitObj.Parent and (not prompt or prompt.Enabled) then
+        ignoredFruits[fruitObj] = os.clock() + 12
+        return
+    end
+
+    local arrowFolder = workspace:FindFirstChild("FruitRunArrowAir")
+    local sawArrows = arrowFolder and #arrowFolder:GetChildren() > 0
+
+    if safeReturnPos and isFarming and currentRun == farmRunId and screenGui.Parent then
+        setStatus("Returning to secure fruit...", Color3.fromRGB(56, 189, 248))
+        moveToTarget(
+            function() return safeReturnPos end,
+            customSpotSet and 6 or 12,
+            25,
+            currentRun,
+            nil,
+            function()
+                if not customSpotSet then
+                    if arrowFolder then
+                        local count = #arrowFolder:GetChildren()
+                        if count > 0 then
+                            sawArrows = true
+                        elseif sawArrows and count == 0 then
+                            return true
+                        end
+                    end
+                    if hasSecuredNotification() then
+                        return true
+                    end
+                end
+                return false
+            end
+        )
+
+        if isFarming and currentRun == farmRunId then
+            setStatus("Fruit Secured!", Color3.fromRGB(34, 197, 94))
+            task.wait(0.3)
+        end
+    end
+end
+
+local function startFarmLoop()
+    farmRunId = farmRunId + 1
+    local currentRun = farmRunId
+
+    task.spawn(function()
+        local eggGame = ReplicatedStorage:FindFirstChild("EggGame") or ReplicatedStorage:WaitForChild("EggGame", 10)
+        local remotes = eggGame and (eggGame:FindFirstChild("Remotes") or eggGame:WaitForChild("Remotes", 10))
+        local treeChop = remotes and (remotes:FindFirstChild("TreeChop") or remotes:WaitForChild("TreeChop", 10))
+
+        if not treeChop then
+            setStatus("Error: TreeChop remote missing", Color3.fromRGB(248, 113, 113))
+            return
+        end
+
+        while isFarming and currentRun == farmRunId and screenGui.Parent do
+            -- [ลำดับที่ 1] เก็บผลไม้ที่ตกอยู่บนพื้นในโซนก่อนเสมอ
+            if autoCollectFruit then
+                local fruitObj, fruitPart, fruitZone = findAnyFruitInSelectedZones()
+                if fruitObj and fruitPart then
+                    collectOneFruitAndReturn(fruitObj, fruitPart, fruitZone, currentRun)
+                    task.wait(0.1)
+                    continue
+                end
+            end
+
+            -- [ลำดับที่ 2] หาต้นไม้ (หาก Mutated 1st เปิดอยู่ จะเลือกต้นติดสถานะก่อน)
+            local tree, part, _, mutName = getClosestTree()
+
+            if tree and part then
+                local labelPrefix = mutName and ("[" .. mutName .. "] ") or ""
+                setStatus("Moving: " .. labelPrefix .. tree.Name, mutName and Color3.fromRGB(251, 191, 36) or Color3.fromRGB(96, 165, 250))
+
+                local arrived = moveToTarget(
+                    function()
+                        local _, curHrp = getCharacterParts()
+                        if not curHrp or not part or not part.Parent then return nil end
+                        return computeStandPosition(curHrp, part.Position, STAND_DISTANCE)
+                    end,
+                    CHOP_RANGE - 2,
+                    14,
+                    currentRun,
+                    function() return isTreeAlive(tree) end,
+                    nil
+                )
+
+                if not arrived and isFarming and currentRun == farmRunId and isTreeAlive(tree) then
+                    ignoredTrees[tree] = os.clock() + 5
+                end
+
+                if arrived and isFarming and currentRun == farmRunId and screenGui.Parent then
+                    setStatus("Chopping: " .. labelPrefix .. tree.Name, mutName and Color3.fromRGB(251, 191, 36) or Color3.fromRGB(34, 197, 94))
+                    local chopStart = os.clock()
+                    local choppedDown = false
+
+                    while isFarming and currentRun == farmRunId and screenGui.Parent do
+                        if not isTreeAlive(tree) then
+                            choppedDown = true
+                            break
+                        end
+
+                        local char, curHrp, curHum = getCharacterParts()
+                        if not char or not curHrp or not curHum or curHum.Health <= 0 then
+                            break
+                        end
+
+                        local treePos = part.Position
+                        equipAxe()
+
+                        local dist = (Vector3.new(curHrp.Position.X, 0, curHrp.Position.Z) - Vector3.new(treePos.X, 0, treePos.Z)).Magnitude
+                        if dist > CHOP_RANGE then
+                            if useWalkMode then
+                                curHum:MoveTo(computeStandPosition(curHrp, treePos, STAND_DISTANCE))
+                            else
+                                break
+                            end
+                        end
+
+                        pcall(function()
+                            treeChop:FireServer(tree)
+                        end)
+                        local tool = char:FindFirstChildOfClass("Tool")
+                        if tool and tool.Name:lower():find("axe") then
+                            pcall(function() tool:Activate() end)
+                        end
+
+                        if os.clock() - chopStart > 25 then
+                            ignoredTrees[tree] = os.clock() + 5
+                            break
+                        end
+
+                        task.wait(CHOP_INTERVAL)
+                    end
+
+                    if choppedDown and autoCollectFruit and isFarming and currentRun == farmRunId and screenGui.Parent then
+                        local waitStart = os.clock()
+                        while isFarming and currentRun == farmRunId and (os.clock() - waitStart) < 1.2 do
+                            local f = findAnyFruitInSelectedZones()
+                            if f then break end
+                            task.wait(0.15)
+                        end
+                    end
+                end
+            else
+                setStatus("Waiting trees (" .. zoneList[selectedZoneIdx] .. ")...", Color3.fromRGB(245, 158, 11))
+                task.wait(0.5)
+            end
+
+            task.wait(0.05)
+        end
+    end)
+end
+
+local function setFarmingState(state)
+    isFarming = state
+    if isFarming then
+        toggleBtn.Text = "AUTO FARM : ON  [F6]"
+        tweenProp(toggleBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(toggleStroke, { Color = Color3.fromRGB(74, 222, 128) })
+        startFarmLoop()
+    else
+        farmRunId = farmRunId + 1
+        toggleBtn.Text = "AUTO FARM : OFF  [F6]"
+        tweenProp(toggleBtn, { BackgroundColor3 = Color3.fromRGB(220, 53, 69) })
+        tweenProp(toggleStroke, { Color = Color3.fromRGB(248, 113, 113) })
+        setStatus("Status: Idle", Color3.fromRGB(148, 163, 184))
+    end
+end
+
+local function applyWalkSpeedValue(newSpeed)
+    newSpeed = math.clamp(math.floor(newSpeed), 1, 300)
+    targetWalkSpeed = newSpeed
+    speedInput.Text = tostring(targetWalkSpeed)
+end
+
+----------------------------------------------------------------------
+-- ปุ่มควบคุม UI
+----------------------------------------------------------------------
+minBtn.MouseButton1Click:Connect(function()
+    isMinimized = not isMinimized
+    minBtn.Text = isMinimized and "+" or "-"
+    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 382) }, 0.2)
+end)
+
+prevZoneBtn.MouseButton1Click:Connect(function()
+    refreshZoneList()
+    selectedZoneIdx = selectedZoneIdx - 1
+    if selectedZoneIdx < 1 then
+        selectedZoneIdx = #zoneList
+    end
+    zoneLabel.Text = zoneList[selectedZoneIdx]
+end)
+
+nextZoneBtn.MouseButton1Click:Connect(function()
+    refreshZoneList()
+    selectedZoneIdx = selectedZoneIdx + 1
+    if selectedZoneIdx > #zoneList then
+        selectedZoneIdx = 1
+    end
+    zoneLabel.Text = zoneList[selectedZoneIdx]
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+    setFarmingState(not isFarming)
+end)
+
+moveModeBtn.MouseButton1Click:Connect(function()
+    useWalkMode = not useWalkMode
+    if useWalkMode then
+        moveModeBtn.Text = "Move: Walk"
+        tweenProp(moveModeBtn, { BackgroundColor3 = Color3.fromRGB(37, 99, 235) })
+        tweenProp(moveStroke, { Color = Color3.fromRGB(96, 165, 250) })
+    else
+        moveModeBtn.Text = "Move: Tween"
+        tweenProp(moveModeBtn, { BackgroundColor3 = Color3.fromRGB(124, 58, 237) })
+        tweenProp(moveStroke, { Color = Color3.fromRGB(167, 139, 250) })
+    end
+end)
+
+equipBtn.MouseButton1Click:Connect(function()
+    autoEquip = not autoEquip
+    if autoEquip then
+        equipBtn.Text = "Auto Equip: ON"
+        tweenProp(equipBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(equipStroke, { Color = Color3.fromRGB(74, 222, 128) })
+    else
+        equipBtn.Text = "Auto Equip: OFF"
+        tweenProp(equipBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(equipStroke, { Color = Color3.fromRGB(75, 80, 98) })
+    end
+end)
+
+fruitBtn.MouseButton1Click:Connect(function()
+    autoCollectFruit = not autoCollectFruit
+    if autoCollectFruit then
+        fruitBtn.Text = "Auto Fruit: ON"
+        tweenProp(fruitBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(fruitStroke, { Color = Color3.fromRGB(74, 222, 128) })
+    else
+        fruitBtn.Text = "Auto Fruit: OFF"
+        tweenProp(fruitBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(fruitStroke, { Color = Color3.fromRGB(75, 80, 98) })
+    end
+end)
+
+setSpotBtn.MouseButton1Click:Connect(function()
+    local _, hrp = getCharacterParts()
+    if hrp then
+        safeReturnPos = hrp.Position
+        customSpotSet = true
+        setSpotBtn.Text = "Spot Saved!"
+        setStatus("Return Spot Updated", Color3.fromRGB(251, 191, 36))
+        task.delay(1.5, function()
+            if screenGui.Parent then
+                setSpotBtn.Text = "Set Return Spot"
+            end
+        end)
+    end
+end)
+
+noclipBtn.MouseButton1Click:Connect(function()
+    noclipEnabled = not noclipEnabled
+    if noclipEnabled then
+        noclipBtn.Text = "Noclip: ON"
+        tweenProp(noclipBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(noclipStroke, { Color = Color3.fromRGB(74, 222, 128) })
+    else
+        noclipBtn.Text = "Noclip: OFF"
+        tweenProp(noclipBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(noclipStroke, { Color = Color3.fromRGB(75, 80, 98) })
+        restoreCollision()
+    end
+end)
+
+speedToggleBtn.MouseButton1Click:Connect(function()
+    walkSpeedEnabled = not walkSpeedEnabled
+    if walkSpeedEnabled then
+        speedToggleBtn.Text = "Spd: ON"
+        tweenProp(speedToggleBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+    else
+        speedToggleBtn.Text = "Spd: OFF"
+        tweenProp(speedToggleBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        local _, _, hum = getCharacterParts()
+        if hum then
+            hum.WalkSpeed = 16
+        end
+    end
+end)
+
+speedMinusBtn.MouseButton1Click:Connect(function()
+    applyWalkSpeedValue(targetWalkSpeed - 4)
+end)
+
+speedPlusBtn.MouseButton1Click:Connect(function()
+    applyWalkSpeedValue(targetWalkSpeed + 4)
+end)
+
+speedInput.FocusLost:Connect(function()
+    local num = tonumber(speedInput.Text)
+    if num then
+        applyWalkSpeedValue(num)
+    else
+        speedInput.Text = tostring(targetWalkSpeed)
+    end
+end)
+
+mutatedBtn.MouseButton1Click:Connect(function()
+    prioritizeMutated = not prioritizeMutated
+    if prioritizeMutated then
+        mutatedBtn.Text = "Mutated 1st: ON"
+        tweenProp(mutatedBtn, { BackgroundColor3 = Color3.fromRGB(217, 119, 6) })
+        tweenProp(mutatedStroke, { Color = Color3.fromRGB(251, 191, 36) })
+    else
+        mutatedBtn.Text = "Mutated 1st: OFF"
+        tweenProp(mutatedBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(mutatedStroke, { Color = Color3.fromRGB(75, 80, 98) })
+    end
+end)
+
+espBtn.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    if espEnabled then
+        espBtn.Text = "ESP: ON"
+        tweenProp(espBtn, { BackgroundColor3 = Color3.fromRGB(14, 165, 233) })
+        tweenProp(espStroke, { Color = Color3.fromRGB(56, 189, 248) })
+        pcall(updateESP)
+    else
+        espBtn.Text = "ESP: OFF"
+        tweenProp(espBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(espStroke, { Color = Color3.fromRGB(75, 80, 98) })
+        clearAllESP()
+    end
+end)
+
+local keyConn
+keyConn = UserInputService.InputBegan:Connect(function(input)
+    if not screenGui.Parent then
+        keyConn:Disconnect()
+        return
+    end
+    if UserInputService:GetFocusedTextBox() then return end
+    if input.KeyCode == Enum.KeyCode.F6 then
+        setFarmingState(not isFarming)
+    end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    setFarmingState(false)
+    noclipEnabled = false
+    walkSpeedEnabled = false
+    espEnabled = false
+    clearAllESP()
+    restoreCollision()
+    local _, _, hum = getCharacterParts()
+    if hum then
+        hum.WalkSpeed = 16
+    end
+    if steppedConn then
+        steppedConn:Disconnect()
+    end
+    if keyConn then
+        keyConn:Disconnect()
+    end
+    screenGui:Destroy()
+end)
