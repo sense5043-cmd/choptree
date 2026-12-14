@@ -654,6 +654,7 @@ local lowGfxEnabled = false
 local no3dEnabled = false
 local gfxOriginal = setmetatable({}, { __mode = "k" }) -- เก็บค่าเดิมไว้คืนตอนปิด Low GFX
 local labelAddConn = nil
+local knownMutFruits = setmetatable({}, { __mode = "k" }) -- ผลที่หล่นจากต้นติดสถานะ -> ชื่อสถานะ
 local treeMutCache = setmetatable({}, { __mode = "k" }) -- แคชผลตรวจสถานะต้นไม้ (ลดการสแกนซ้ำ)
 
 local zoneList = {}
@@ -1366,6 +1367,52 @@ local function flatDist2(a, b)
 end
 
 -- เดินไปจุดหนึ่งช่วงสั้นๆ (ใช้ตอนแก้ติด)
+-- Raycast เช็กของขวางข้างหน้า: ชนที่ระดับเข่าแต่ไม่ชนระดับเหนือหัว = ของเตี้ย ข้ามได้
+local function makeCharRayParams()
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    local ignore = {}
+    if localPlayer.Character then table.insert(ignore, localPlayer.Character) end
+    params.FilterDescendantsInstances = ignore
+    return params
+end
+
+local function isLowObstacleAhead(hrp, dir)
+    local params = makeCharRayParams()
+    local lowHit = workspace:Raycast(hrp.Position - Vector3.new(0, 1.5, 0), dir * 4, params)
+    if not lowHit then return false end
+    local highHit = workspace:Raycast(hrp.Position + Vector3.new(0, 4, 0), dir * 5, params)
+    return highHit == nil
+end
+
+local function hopOver(hrp, dir)
+    pcall(function()
+        local target = hrp.Position + dir * 5 + Vector3.new(0, 5, 0)
+        hrp.CFrame = CFrame.lookAt(target, target + dir)
+    end)
+    task.wait(0.15)
+end
+
+-- หาทางตรงไม่ได้: ลองจุดรอบตัว 8 ทิศ (ระยะ 12 / 24) เลือกจุดที่เดินไปได้และใกล้เป้าที่สุด
+local function findDetourWaypoints(fromPos, toPos)
+    local candidates = {}
+    for _, r in ipairs({ 12, 24 }) do
+        for i = 0, 7 do
+            local a = math.rad(i * 45)
+            local p = fromPos + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+            table.insert(candidates, { pos = p, score = flatDist2(p, toPos) })
+        end
+    end
+    table.sort(candidates, function(x, y) return x.score < y.score end)
+    for i = 1, math.min(6, #candidates) do
+        local wps = computePathWaypoints(fromPos, candidates[i].pos, 2)
+        if wps then
+            return wps
+        end
+    end
+    return nil
+end
+
 local function walkBriefly(hum, pos, duration, jump)
     hum:MoveTo(pos)
     if jump then hum.Jump = true end
@@ -1427,6 +1474,10 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
                     or (os.clock() - pathTime > 2.5)
                 if needPath then
                     waypoints = computePathWaypoints(curHrp.Position, targetPos, pathSizeIdx)
+                    if not waypoints then
+                        -- หาทางตรงไปเป้าไม่ได้ (เช่น ติดรั้ว/กำแพง) -> หาจุดอ้อมรอบตัวที่เดินไปได้
+                        waypoints = findDetourWaypoints(curHrp.Position, targetPos)
+                    end
                     pathFailed = waypoints == nil
                     wpIndex = 2
                     pathTarget = targetPos
@@ -1488,7 +1539,12 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
                     local side = Vector3.new(-toGoal.Z, 0, toGoal.X)
                     local here = afterHrp.Position
 
-                    if stuckLevel == 1 then
+                    if isLowObstacleAhead(afterHrp, toGoal) then
+                        -- ข้างหน้าเป็นของเตี้ยๆ (รั้ว/กล่อง) -> ยกตัวข้ามไปเลย (ตอนถือผลไม้กระโดดไม่ได้)
+                        hopOver(afterHrp, toGoal)
+                        resetPath()
+                        stuckLevel = math.max(stuckLevel - 1, 0)
+                    elseif stuckLevel == 1 then
                         -- ขั้น 1: กระโดด + หาเส้นทางใหม่
                         curHum.Jump = true
                         resetPath()
@@ -1590,6 +1646,9 @@ local SIZE_ATTR_KEYS = { "size", "weight", "kg", "scale", "mass" }
 
 local function getFruitMutation(fruit)
     if not fruit or not fruit.Parent then return nil end
+
+    -- ผลที่หล่นจากต้นติดสถานะที่เราเพิ่งตัด = ติดสถานะแน่นอน
+    if knownMutFruits[fruit] then return knownMutFruits[fruit] end
 
     local attrMatch = checkContainerAttributes(fruit)
     if attrMatch then return attrMatch end
@@ -2655,14 +2714,26 @@ local function startFarmLoop()
                     local chopStart = os.clock()
                     local startHP = tree:GetAttribute("Health") or tree:GetAttribute("HP")
                     local choppedDown = false
+                    local lostMutation = false
+                    local chopTreePos = part.Position
+
+                    -- จำผลไม้ที่มีอยู่แล้วก่อนตัด จะได้รู้ว่าลูกไหน "หล่นจากต้นนี้"
+                    local fruitsBefore = {}
+                    local gfFolder = workspace:FindFirstChild("GroundFruits")
+                    if gfFolder then
+                        for _, f in ipairs(gfFolder:GetChildren()) do
+                            fruitsBefore[f] = true
+                        end
+                    end
 
                     while isFarming and currentRun == farmRunId and screenGui.Parent do
                         if not isTreeAlive(tree) then
                             choppedDown = true
                             break
                         end
-                        -- โหมด Mutation: สถานะหายแล้ว (โดนคนอื่นตัด/หมดเวลา) -> ไม่ต้องยืนตัดต่อ
+                        -- โหมด Mutation: สถานะหายแล้ว (เราตัดล้ม / คนอื่นตัด / หมดเวลา) -> เลิกตัด
                         if mutatedStrMode and mutName and not getTreeMutation(tree) then
+                            lostMutation = true
                             ignoredTrees[tree] = os.clock() + 30
                             break
                         end
@@ -2710,7 +2781,29 @@ local function startFarmLoop()
                         task.wait(CHOP_INTERVAL)
                     end
 
-                    if choppedDown and autoCollectFruit and isFarming and currentRun == farmRunId and screenGui.Parent then
+                    if mutName and (choppedDown or lostMutation) and autoCollectFruit and isFarming and currentRun == farmRunId and screenGui.Parent then
+                        -- ต้นติดสถานะล้มแล้ว -> รอผลที่หล่นจากต้นนี้ (สูงสุด 3 วิ) แล้วตีตราว่าเป็น "ผลติดสถานะ"
+                        -- ลูปหลักจะเก็บผลนี้ก่อนผลยักษ์ไม่มีสถานะเสมอ
+                        setStatus("Waiting drop: [" .. mutName .. "] fruit...", Color3.fromRGB(251, 191, 36))
+                        local waitStart = os.clock()
+                        local gotDrop = false
+                        while isFarming and currentRun == farmRunId and (os.clock() - waitStart) < 3 and not gotDrop do
+                            local folder = workspace:FindFirstChild("GroundFruits")
+                            if folder then
+                                for _, f in ipairs(folder:GetChildren()) do
+                                    if not fruitsBefore[f] then
+                                        local fp = getFruitBasePart(f)
+                                        if fp and flatDist2(fp.Position, chopTreePos) <= 30 then
+                                            knownMutFruits[f] = mutName
+                                            ignoredFruits[f] = nil
+                                            gotDrop = true
+                                        end
+                                    end
+                                end
+                            end
+                            if not gotDrop then task.wait(0.15) end
+                        end
+                    elseif choppedDown and autoCollectFruit and isFarming and currentRun == farmRunId and screenGui.Parent then
                         local waitStart = os.clock()
                         while isFarming and currentRun == farmRunId and (os.clock() - waitStart) < 1.2 do
                             local f = findAnyFruitInSelectedZones()
