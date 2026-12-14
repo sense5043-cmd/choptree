@@ -1,9 +1,10 @@
--- [[ EggGame Auto Tree Farm + Mutated->Str Mode + ESP + GroundFruits + Noclip + WalkSpeed ]] --
+-- [[ EggGame Auto Tree Farm + Mutated->Str Mode + ESP + GroundFruits + Pathfinding + Night Wait + WalkSpeed ]] --
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local PathfindingService = game:GetService("PathfindingService")
 
 if not game:IsLoaded() then
     game.Loaded:Wait()
@@ -75,7 +76,7 @@ espFolder.Name = "TreeESPFolder"
 espFolder.Parent = screenGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 276, 0, 416)
+frame.Size = UDim2.new(0, 276, 0, 454)
 frame.Position = UDim2.new(0.03, 0, 0.2, 0)
 frame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 frame.BorderSizePixel = 0
@@ -318,12 +319,12 @@ setSpotBtn.Parent = frame
 addCorner(setSpotBtn, 8)
 addStroke(setSpotBtn, Color3.fromRGB(251, 191, 36), 1, 0.35)
 
--- Settings Row 3 (Noclip + WalkSpeed)
+-- Settings Row 3 (Pathfinding + WalkSpeed)
 local noclipBtn = Instance.new("TextButton")
 noclipBtn.Size = UDim2.new(0, 90, 0, 32)
 noclipBtn.Position = UDim2.new(0, 14, 0, 312)
 noclipBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
-noclipBtn.Text = "Noclip: ON"
+noclipBtn.Text = "Path: ON"
 noclipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 noclipBtn.TextSize = 11
 noclipBtn.Font = Enum.Font.GothamBold
@@ -417,9 +418,79 @@ espBtn.Parent = frame
 addCorner(espBtn, 8)
 local espStroke = addStroke(espBtn, Color3.fromRGB(56, 189, 248), 1, 0.35)
 
+-- Settings Row 5 (Fruit Filter + Min Fruit Size)
+local fruitFilterBtn = Instance.new("TextButton")
+fruitFilterBtn.Size = UDim2.new(0, 121, 0, 32)
+fruitFilterBtn.Position = UDim2.new(0, 14, 0, 388)
+fruitFilterBtn.BackgroundColor3 = Color3.fromRGB(219, 39, 119)
+fruitFilterBtn.Text = "Fruit: Mut+Big"
+fruitFilterBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+fruitFilterBtn.TextSize = 11
+fruitFilterBtn.Font = Enum.Font.GothamBold
+fruitFilterBtn.BorderSizePixel = 0
+fruitFilterBtn.Parent = frame
+addCorner(fruitFilterBtn, 8)
+local fruitFilterStroke = addStroke(fruitFilterBtn, Color3.fromRGB(244, 114, 182), 1, 0.35)
+
+local sizeBoxContainer = Instance.new("Frame")
+sizeBoxContainer.Size = UDim2.new(0, 121, 0, 32)
+sizeBoxContainer.Position = UDim2.new(0, 141, 0, 388)
+sizeBoxContainer.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+sizeBoxContainer.BorderSizePixel = 0
+sizeBoxContainer.Parent = frame
+addCorner(sizeBoxContainer, 8)
+addStroke(sizeBoxContainer, Color3.fromRGB(45, 49, 64), 1, 0.2)
+
+local sizeTitle = Instance.new("TextLabel")
+sizeTitle.Size = UDim2.new(0, 32, 1, 0)
+sizeTitle.Position = UDim2.new(0, 4, 0, 0)
+sizeTitle.BackgroundTransparency = 1
+sizeTitle.Text = "Size≥"
+sizeTitle.TextColor3 = Color3.fromRGB(244, 114, 182)
+sizeTitle.TextSize = 10
+sizeTitle.Font = Enum.Font.GothamBold
+sizeTitle.Parent = sizeBoxContainer
+
+local sizeMinusBtn = Instance.new("TextButton")
+sizeMinusBtn.Size = UDim2.new(0, 20, 0, 24)
+sizeMinusBtn.Position = UDim2.new(0, 37, 0.5, -12)
+sizeMinusBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+sizeMinusBtn.Text = "-"
+sizeMinusBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+sizeMinusBtn.TextSize = 13
+sizeMinusBtn.Font = Enum.Font.GothamBold
+sizeMinusBtn.BorderSizePixel = 0
+sizeMinusBtn.Parent = sizeBoxContainer
+addCorner(sizeMinusBtn, 6)
+
+local sizeInput = Instance.new("TextBox")
+sizeInput.Size = UDim2.new(0, 36, 0, 24)
+sizeInput.Position = UDim2.new(0, 60, 0.5, -12)
+sizeInput.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+sizeInput.Text = "5"
+sizeInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+sizeInput.TextSize = 11
+sizeInput.Font = Enum.Font.GothamBold
+sizeInput.ClearTextOnFocus = false
+sizeInput.BorderSizePixel = 0
+sizeInput.Parent = sizeBoxContainer
+addCorner(sizeInput, 6)
+
+local sizePlusBtn = Instance.new("TextButton")
+sizePlusBtn.Size = UDim2.new(0, 20, 0, 24)
+sizePlusBtn.Position = UDim2.new(0, 98, 0.5, -12)
+sizePlusBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+sizePlusBtn.Text = "+"
+sizePlusBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+sizePlusBtn.TextSize = 13
+sizePlusBtn.Font = Enum.Font.GothamBold
+sizePlusBtn.BorderSizePixel = 0
+sizePlusBtn.Parent = sizeBoxContainer
+addCorner(sizePlusBtn, 6)
+
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Size = UDim2.new(0, 248, 0, 20)
-hintLabel.Position = UDim2.new(0, 14, 0, 388)
+hintLabel.Position = UDim2.new(0, 14, 0, 426)
 hintLabel.BackgroundTransparency = 1
 hintLabel.Text = "Drag header to move  •  [F6] Toggle  •  [-] Fold"
 hintLabel.TextColor3 = Color3.fromRGB(105, 112, 132)
@@ -435,13 +506,19 @@ local isMinimized = false
 local useWalkMode = true
 local autoEquip = true
 local autoCollectFruit = true
-local noclipEnabled = true
+local usePathfinding = true -- เดินอ้อมสิ่งกีดขวางด้วย PathfindingService (เลิกใช้ Noclip แล้ว)
 local walkSpeedEnabled = true
 local prioritizeMutated = true
 local espEnabled = true
 local mutatedStrMode = true -- true = โหมดตัดต้นติดสถานะ + เก็บผล -> หมดแล้วกลับบ้านเพิ่ม STR
 local targetWalkSpeed = 32
 local farmRunId = 0
+
+-- ตัวกรองผลไม้: 1 = ติดสถานะ หรือ ผลใหญ่ (Size >= minFruitSize), 2 = ติดสถานะเท่านั้น, 3 = เก็บทุกผล
+local FRUIT_FILTER_NAMES = { "Fruit: Mut+Big", "Fruit: Mut Only", "Fruit: All" }
+local fruitFilterMode = 1
+local minFruitSize = 5
+local fruitEspEntries = {}
 
 local CHOP_RANGE = 11
 local STAND_DISTANCE = 4.5
@@ -454,7 +531,7 @@ local TRAIN_GAP = 3            -- ระยะที่อยากยืนห�
 local TRAIN_MIN_GAP = 1.2      -- ใกล้กว่านี้ = จมเข้าไปแล้ว ต้องถอยออก
 local TRAIN_MAX_GAP = 6        -- ไกลกว่านี้ = ตีไม่ถึง ต้องเดินเข้าไป
 local TRAIN_SWING_INTERVAL = 0.25
-local isTrainingStr = false    -- ระหว่างตี TrainingLog จะปิด Noclip ชั่วคราว ไม่ให้ตัวจมเข้าไปในท่อนไม้
+local isTrainingStr = false    -- กำลังตี TrainingLog อยู่หรือไม่
 
 local zoneList = {}
 local selectedZoneIdx = 1
@@ -493,6 +570,8 @@ local function restoreCollision()
         end
     end
 end
+-- คืนค่าการชนให้ตัวละคร เผื่อสคริปต์เวอร์ชันเก่า (Noclip) ปิดไว้
+restoreCollision()
 
 local steppedConn
 steppedConn = RunService.Stepped:Connect(function()
@@ -503,14 +582,6 @@ steppedConn = RunService.Stepped:Connect(function()
 
     local char, _, hum = getCharacterParts()
     if not char then return end
-
-    if noclipEnabled and not isTrainingStr then
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") and part.CanCollide then
-                part.CanCollide = false
-            end
-        end
-    end
 
     if walkSpeedEnabled and hum and hum.Health > 0 then
         if hum.WalkSpeed ~= targetWalkSpeed then
@@ -674,6 +745,11 @@ end
 local function clearAllESP()
     for tree in pairs(espEntries) do
         removeTreeESP(tree)
+    end
+    for fruit, entry in pairs(fruitEspEntries) do
+        if entry.highlight then entry.highlight:Destroy() end
+        if entry.billboard then entry.billboard:Destroy() end
+        fruitEspEntries[fruit] = nil
     end
     espFolder:ClearAllChildren()
 end
@@ -1033,14 +1109,86 @@ local function computeStandPosition(hrp, targetPos, distance)
     )
 end
 
+----------------------------------------------------------------------
+-- กลางคืน: มีที่กั้นโซนต้นไม้ + ป้าย "Opening in ..." -> รอจนที่กั้นหายก่อน
+----------------------------------------------------------------------
+local barrierLabel = nil
+local lastBarrierScan = -100
+local BARRIER_SCAN_INTERVAL = 6
+
+local function findBarrierLabel()
+    if barrierLabel and barrierLabel:IsDescendantOf(workspace) then
+        return barrierLabel
+    end
+    barrierLabel = nil
+    if os.clock() - lastBarrierScan < BARRIER_SCAN_INTERVAL then
+        return nil
+    end
+    lastBarrierScan = os.clock()
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("TextLabel") and obj.Text:lower():find("opening in", 1, true) then
+            barrierLabel = obj
+            return obj
+        end
+    end
+    return nil
+end
+
+-- คืนข้อความบนป้าย (เช่น "Opening in 2:31") ถ้าที่กั้นยังอยู่, คืน nil ถ้าเปิดแล้ว
+local function getNightBarrierText()
+    local lbl = findBarrierLabel()
+    if not lbl or not lbl.Visible then return nil end
+    local text = lbl.Text or ""
+    if not text:lower():find("opening", 1, true) then return nil end
+    local gui = lbl:FindFirstAncestorWhichIsA("LayerCollector")
+    if gui and not gui.Enabled then return nil end
+    local part = lbl:FindFirstAncestorWhichIsA("BasePart")
+    if gui and gui:IsA("SurfaceGui") and gui.Adornee and gui.Adornee:IsA("BasePart") then
+        part = gui.Adornee
+    end
+    if part and part.Transparency >= 0.99 then return nil end
+    return text
+end
+
+----------------------------------------------------------------------
+-- เดินแบบ Pathfinding (อ้อมสิ่งกีดขวางเอง) ถ้าหาทางไม่ได้จะเดินตรงแล้วกระโดดเมื่อติด
+----------------------------------------------------------------------
+local function computePathWaypoints(fromPos, toPos)
+    local path = PathfindingService:CreatePath({
+        AgentRadius = 3,
+        AgentHeight = 6,
+        AgentCanJump = true,
+        AgentCanClimb = false,
+        WaypointSpacing = 4,
+    })
+    local ok = pcall(function()
+        path:ComputeAsync(fromPos, toPos)
+    end)
+    if ok and path.Status == Enum.PathStatus.Success then
+        local wps = path:GetWaypoints()
+        if #wps > 0 then
+            return wps
+        end
+    end
+    return nil
+end
+
+local function flatDist2(a, b)
+    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+
 local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, validateFn, stopEarlyFn)
     local _, hrp, hum = getCharacterParts()
     if not hrp or not hum then return false end
 
     if useWalkMode then
-        local lastDist = math.huge
+        local startTime = os.clock()
+        local waypoints, wpIndex = nil, 1
+        local pathTarget, pathTime = nil, 0
+        local pathFailed = false
+        local lastPos = hrp.Position
         local stuckTimer = 0
-        local totalTimer = 0
+        local STEP = 0.15
 
         while isFarming and currentRun == farmRunId and screenGui.Parent do
             if validateFn and not validateFn() then return false end
@@ -1052,29 +1200,64 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
             local targetPos = getTargetPosFn()
             if not targetPos then return false end
 
-            local flatDist = (Vector3.new(curHrp.Position.X, 0, curHrp.Position.Z) - Vector3.new(targetPos.X, 0, targetPos.Z)).Magnitude
-            if flatDist <= stopDist then
+            if flatDist2(curHrp.Position, targetPos) <= stopDist then
                 return true
             end
 
-            curHum:MoveTo(targetPos)
-            task.wait(0.22)
-            totalTimer = totalTimer + 0.22
+            -- คำนวณเส้นทางใหม่เมื่อ: ยังไม่มี / เป้าขยับ / ผ่านไป 3 วิ / ติดอยู่กับที่
+            if usePathfinding then
+                local needPath = (not waypoints and not pathFailed)
+                    or (pathTarget and flatDist2(pathTarget, targetPos) > 4)
+                    or (os.clock() - pathTime > 3)
+                if needPath then
+                    waypoints = computePathWaypoints(curHrp.Position, targetPos)
+                    pathFailed = waypoints == nil
+                    wpIndex = 2
+                    pathTarget = targetPos
+                    pathTime = os.clock()
+                end
+            else
+                waypoints = nil
+            end
+
+            local moveGoal = targetPos
+            if waypoints then
+                while wpIndex <= #waypoints and flatDist2(curHrp.Position, waypoints[wpIndex].Position) < 3 do
+                    wpIndex = wpIndex + 1
+                end
+                local wp = waypoints[wpIndex]
+                if wp then
+                    moveGoal = wp.Position
+                    if wp.Action == Enum.PathWaypointAction.Jump then
+                        curHum.Jump = true
+                    end
+                end
+            end
+
+            curHum:MoveTo(moveGoal)
+            task.wait(STEP)
 
             if stopEarlyFn and stopEarlyFn() then return true end
 
-            if lastDist - flatDist < 0.8 then
-                stuckTimer = stuckTimer + 0.22
-                if (not noclipEnabled and stuckTimer >= 1.1) or stuckTimer >= 2.2 then
-                    curHum.Jump = true
+            -- ติดอยู่กับที่ -> กระโดด + คำนวณเส้นทางใหม่
+            local _, afterHrp = getCharacterParts()
+            if afterHrp then
+                if flatDist2(afterHrp.Position, lastPos) < 0.4 then
+                    stuckTimer = stuckTimer + STEP
+                    if stuckTimer >= 1 then
+                        curHum.Jump = true
+                        waypoints = nil
+                        pathFailed = false
+                        pathTime = 0
+                        stuckTimer = 0
+                    end
+                else
                     stuckTimer = 0
                 end
-            else
-                stuckTimer = 0
+                lastPos = afterHrp.Position
             end
-            lastDist = flatDist
 
-            if totalTimer >= maxTime then
+            if os.clock() - startTime >= maxTime then
                 return false
             end
         end
@@ -1135,17 +1318,107 @@ local function getFruitBasePart(fruit)
     return fruit:FindFirstChildWhichIsA("BasePart", true)
 end
 
+----------------------------------------------------------------------
+-- ตรวจจับสถานะ + ขนาดของผลไม้บนพื้น
+----------------------------------------------------------------------
+local FRUIT_MUT_NAME_KEYS = { "gold", "diamond", "rainbow", "frozen", "shiny", "neon", "choc", "electric", "lava", "molten", "void", "galaxy", "toxic", "crystal", "mutat" }
+local SIZE_ATTR_KEYS = { "size", "weight", "kg", "scale", "mass" }
+
+local function getFruitMutation(fruit)
+    if not fruit or not fruit.Parent then return nil end
+
+    local attrMatch = checkContainerAttributes(fruit)
+    if attrMatch then return attrMatch end
+
+    for _, desc in ipairs(fruit:GetDescendants()) do
+        if desc:IsA("BasePart") or desc:IsA("Model") then
+            attrMatch = checkContainerAttributes(desc)
+            if attrMatch then return attrMatch end
+        end
+        if (desc:IsA("StringValue") or desc:IsA("BoolValue")) and hasAnyKeyword(desc.Name, MUTATION_KEYS) then
+            if desc:IsA("StringValue") and desc.Value ~= "" then
+                local lv = desc.Value:lower()
+                if lv ~= "normal" and lv ~= "none" and lv ~= "default" then
+                    return desc.Value
+                end
+            elseif desc:IsA("BoolValue") and desc.Value == true then
+                return desc.Name
+            end
+        elseif desc:IsA("ParticleEmitter") and desc.Enabled and not hasAnyKeyword(desc.Name, IGNORED_FX_NAMES) then
+            return desc.Name ~= "ParticleEmitter" and desc.Name or "Status"
+        elseif (desc:IsA("Sparkles") or desc:IsA("Fire")) and desc.Enabled then
+            return desc.Name ~= desc.ClassName and desc.Name or "Status"
+        end
+    end
+
+    if hasAnyKeyword(fruit.Name, FRUIT_MUT_NAME_KEYS) then
+        return fruit.Name
+    end
+    return nil
+end
+
+local function readSizeAttr(obj)
+    if not obj then return nil end
+    for k, v in pairs(obj:GetAttributes()) do
+        if type(v) == "number" and hasAnyKeyword(k, SIZE_ATTR_KEYS) then
+            return v
+        end
+    end
+    for _, c in ipairs(obj:GetChildren()) do
+        if (c:IsA("NumberValue") or c:IsA("IntValue")) and hasAnyKeyword(c.Name, SIZE_ATTR_KEYS) then
+            return c.Value
+        end
+    end
+    return nil
+end
+
+-- ขนาดผลไม้: ใช้ค่า Size/Weight/Scale จาก Attribute ก่อน ถ้าไม่มีใช้ขนาดโมเดลจริง (stud ด้านที่ยาวสุด)
+local function getFruitSize(fruit, part)
+    local v = readSizeAttr(fruit)
+    if not v and part and part ~= fruit then
+        v = readSizeAttr(part)
+    end
+    if v then return v end
+    if fruit:IsA("Model") then
+        local ok, _, size = pcall(fruit.GetBoundingBox, fruit)
+        if ok and size then
+            return math.max(size.X, size.Y, size.Z)
+        end
+    end
+    if part then
+        return math.max(part.Size.X, part.Size.Y, part.Size.Z)
+    end
+    return 0
+end
+
+-- คืนค่า: อยากเก็บไหม, ชื่อสถานะ, ขนาด, เป็นผลใหญ่ไหม
+local function classifyFruit(fruit, part)
+    local mut = getFruitMutation(fruit)
+    local size = getFruitSize(fruit, part)
+    local big = size >= minFruitSize
+    local wanted
+    if fruitFilterMode == 1 then
+        wanted = (mut ~= nil) or big
+    elseif fruitFilterMode == 2 then
+        wanted = mut ~= nil
+    else
+        wanted = true
+    end
+    return wanted, mut, size, big
+end
+
+-- หาผลไม้ที่ผ่านตัวกรอง: ผลติดสถานะมาก่อนเสมอ ถ้าไม่มีค่อยเอาผลใหญ่ (หรือผลอื่นตามโหมด)
+-- คืนค่า: fruit, part, zone, mutName, size
 local function findAnyFruitInSelectedZones()
     local _, hrp = getCharacterParts()
-    if not hrp then return nil, nil, nil end
+    if not hrp then return nil end
 
     local groundFruits = workspace:FindFirstChild("GroundFruits")
-    if not groundFruits then return nil, nil, nil end
+    if not groundFruits then return nil end
 
     local choice = zoneList[selectedZoneIdx]
     local zones = getTargetZones()
-    local bestFruit, bestPart, bestZone = nil, nil, nil
-    local minDist = math.huge
+    local bestMut, bestOther = nil, nil
     local now = os.clock()
 
     for _, fruit in ipairs(groundFruits:GetChildren()) do
@@ -1166,20 +1439,144 @@ local function findAnyFruitInSelectedZones()
                 end
 
                 if matchedZone or choice == "All Zones" then
-                    local dist = (hrp.Position - part.Position).Magnitude
-                    if dist < minDist then
-                        minDist = dist
-                        bestFruit = fruit
-                        bestPart = part
-                        bestZone = matchedZone
+                    local wanted, mut, size = classifyFruit(fruit, part)
+                    if wanted then
+                        local dist = (hrp.Position - part.Position).Magnitude
+                        local info = { fruit = fruit, part = part, zone = matchedZone, mut = mut, size = size, dist = dist }
+                        if mut then
+                            if not bestMut or dist < bestMut.dist then bestMut = info end
+                        else
+                            if not bestOther or dist < bestOther.dist then bestOther = info end
+                        end
                     end
                 end
             end
         end
     end
 
-    return bestFruit, bestPart, bestZone
+    local pick = bestMut or bestOther
+    if not pick then return nil end
+    return pick.fruit, pick.part, pick.zone, pick.mut, pick.size
 end
+
+----------------------------------------------------------------------
+-- ESP ผลไม้บนพื้น (ติดสถานะ = สีตามสถานะ, ผลใหญ่ = เขียว, ผลเล็ก = เทา แสดงเฉพาะใกล้ๆ)
+----------------------------------------------------------------------
+local FRUIT_SMALL_ESP_RANGE = 60
+
+local function removeFruitESP(fruit)
+    local entry = fruitEspEntries[fruit]
+    if entry then
+        if entry.highlight then entry.highlight:Destroy() end
+        if entry.billboard then entry.billboard:Destroy() end
+        fruitEspEntries[fruit] = nil
+    end
+end
+
+local function updateFruitESP()
+    if not espEnabled or not screenGui.Parent then
+        for fruit in pairs(fruitEspEntries) do
+            removeFruitESP(fruit)
+        end
+        return
+    end
+
+    local groundFruits = workspace:FindFirstChild("GroundFruits")
+    local _, hrp = getCharacterParts()
+    local active = {}
+
+    if groundFruits then
+        for _, fruit in ipairs(groundFruits:GetChildren()) do
+            local part = getFruitBasePart(fruit)
+            if part and part:IsDescendantOf(workspace) then
+                local wanted, mut, size, big = classifyFruit(fruit, part)
+                local dist = hrp and (hrp.Position - part.Position).Magnitude or 0
+                local special = (mut ~= nil) or big
+                if special or dist <= FRUIT_SMALL_ESP_RANGE then
+                    active[fruit] = true
+                    local color
+                    if mut then
+                        color = getMutationColor(mut)
+                    elseif big then
+                        color = Color3.fromRGB(74, 222, 128)
+                    else
+                        color = Color3.fromRGB(148, 163, 184)
+                    end
+
+                    local entry = fruitEspEntries[fruit]
+                    if not entry then
+                        local bb = Instance.new("BillboardGui")
+                        bb.Size = UDim2.new(0, 170, 0, 22)
+                        bb.StudsOffset = Vector3.new(0, 3.5, 0)
+                        bb.AlwaysOnTop = true
+                        bb.Parent = espFolder
+
+                        local bg = Instance.new("Frame")
+                        bg.Size = UDim2.new(1, 0, 1, 0)
+                        bg.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
+                        bg.BackgroundTransparency = 0.25
+                        bg.BorderSizePixel = 0
+                        bg.Parent = bb
+                        addCorner(bg, 6)
+                        local bgStroke = addStroke(bg, color, 1.2, 0)
+
+                        local lbl = Instance.new("TextLabel")
+                        lbl.Size = UDim2.new(1, -6, 1, 0)
+                        lbl.Position = UDim2.new(0, 3, 0, 0)
+                        lbl.BackgroundTransparency = 1
+                        lbl.TextSize = 10
+                        lbl.Font = Enum.Font.GothamBold
+                        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+                        lbl.Parent = bg
+
+                        entry = { billboard = bb, label = lbl, stroke = bgStroke }
+                        fruitEspEntries[fruit] = entry
+                    end
+
+                    -- Highlight เฉพาะผลติดสถานะ / ผลใหญ่ (Roblox จำกัดจำนวน Highlight)
+                    if special and not entry.highlight then
+                        local hl = Instance.new("Highlight")
+                        hl.FillTransparency = 0.6
+                        hl.OutlineTransparency = 0
+                        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                        hl.Parent = espFolder
+                        entry.highlight = hl
+                    elseif not special and entry.highlight then
+                        entry.highlight:Destroy()
+                        entry.highlight = nil
+                    end
+                    if entry.highlight then
+                        entry.highlight.Adornee = fruit
+                        entry.highlight.FillColor = color
+                        entry.highlight.OutlineColor = color
+                    end
+
+                    entry.billboard.Adornee = part
+                    entry.label.TextColor3 = color
+                    entry.stroke.Color = color
+
+                    local tag = mut and ("[" .. mut .. "] ") or (big and "[BIG] " or "")
+                    local owner = isMyOrPublicFruit(fruit) and "" or " (other)"
+                    local skip = wanted and "" or " x"
+                    entry.label.Text = string.format("%s%s • %.1f • %dm%s%s", tag, fruit.Name, size, math.floor(dist), owner, skip)
+                end
+            end
+        end
+    end
+
+    for fruit in pairs(fruitEspEntries) do
+        if not active[fruit] then
+            removeFruitESP(fruit)
+        end
+    end
+end
+
+task.spawn(function()
+    while screenGui.Parent do
+        pcall(updateFruitESP)
+        task.wait(0.7)
+    end
+end)
 
 local function triggerPrompt(prompt)
     if not prompt or not prompt.Parent or not prompt.Enabled then return false end
@@ -1208,16 +1605,16 @@ local function hasSecuredNotification()
     return false
 end
 
-local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, currentRun)
+local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, currentRun, tag)
     local zoneText = targetZone and targetZone.Name or ""
-    setStatus("Pick Fruit: " .. fruitObj.Name .. (zoneText ~= "" and (" (" .. zoneText .. ")") or ""), Color3.fromRGB(245, 158, 11))
+    setStatus("Pick Fruit: " .. (tag or "") .. fruitObj.Name .. (zoneText ~= "" and (" (" .. zoneText .. ")") or ""), Color3.fromRGB(245, 158, 11))
 
     local arrived = moveToTarget(
         function()
             return fruitPart and fruitPart.Parent and fruitPart.Position or nil
         end,
         6,
-        18,
+        25,
         currentRun,
         function()
             return fruitObj and fruitObj.Parent ~= nil
@@ -1399,9 +1796,7 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
 
     if not isFarming or currentRun ~= farmRunId or not screenGui.Parent then return end
 
-    -- ปิด Noclip ชั่วคราวระหว่างตี ไม่ให้ตัวเดินทะลุเข้าไปในท่อนไม้
     isTrainingStr = true
-    restoreCollision()
 
     local lastCheck = 0
     local lastSwing = 0
@@ -1454,7 +1849,8 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
         end
 
         -- เช็กทุก 1.5 วินาทีว่ามีต้นไม้ติดสถานะหรือผลไม้เกิดใหม่หรือยัง
-        if now - lastCheck >= 1.5 then
+        -- (ถ้าเป็นกลางคืนและที่กั้นยังไม่เปิด จะตีต่อที่บ้านไปเรื่อยๆ ไม่กลับไปโซนต้นไม้)
+        if now - lastCheck >= 1.5 and not getNightBarrierText() then
             lastCheck = now
             local hasMutTree = getClosestTree(true)
             local hasFruit = autoCollectFruit and findAnyFruitInSelectedZones() or nil
@@ -1492,21 +1888,41 @@ local function startFarmLoop()
             return
         end
 
+        local function goCollectFruit(fruitObj, fruitPart, fruitZone, fruitMut, fruitSize)
+            -- ถ้าอยู่แถว Base ให้ Travel("Trees") ก่อนเดินไปเก็บ
+            local _, curHrp = getCharacterParts()
+            if travelRemote and curHrp and (curHrp.Position - fruitPart.Position).Magnitude > 140 then
+                pcall(function() travelRemote:FireServer("Trees") end)
+                task.wait(0.7)
+            end
+            local tag = fruitMut and ("[" .. fruitMut .. "] ") or string.format("[%.1f] ", fruitSize or 0)
+            collectOneFruitAndReturn(fruitObj, fruitPart, fruitZone, currentRun, tag)
+            task.wait(0.1)
+        end
+
         while isFarming and currentRun == farmRunId and screenGui.Parent do
-            -- [1] เก็บผลไม้ที่ตกอยู่บนพื้นในโซนก่อนเสมอ
-            if autoCollectFruit then
-                local fruitObj, fruitPart, fruitZone = findAnyFruitInSelectedZones()
-                if fruitObj and fruitPart then
-                    -- ถ้าอยู่แถว Base ให้ Travel("Trees") ก่อนเดินไปเก็บ
-                    local _, curHrp = getCharacterParts()
-                    if travelRemote and curHrp and (curHrp.Position - fruitPart.Position).Magnitude > 140 then
-                        pcall(function() travelRemote:FireServer("Trees") end)
-                        task.wait(0.7)
-                    end
-                    collectOneFruitAndReturn(fruitObj, fruitPart, fruitZone, currentRun)
-                    task.wait(0.1)
-                    continue
+            -- [0] กลางคืน: ที่กั้นยังไม่เปิด -> ยืนรอเฉยๆ จนกว่าที่กั้นจะหาย
+            local barrierText = getNightBarrierText()
+            if barrierText then
+                local _, curHrp, curHum = getCharacterParts()
+                if curHrp and curHum then
+                    curHum:MoveTo(curHrp.Position)
                 end
+                setStatus("Night: waiting (" .. barrierText .. ")", Color3.fromRGB(99, 102, 241))
+                task.wait(1)
+                continue
+            end
+
+            -- ลำดับ (โหมด Mutated -> Str): ผลติดสถานะ -> ต้นติดสถานะ -> ผลใหญ่ -> กลับบ้านเทรน STR
+            local fruitObj, fruitPart, fruitZone, fruitMut, fruitSize = nil, nil, nil, nil, nil
+            if autoCollectFruit then
+                fruitObj, fruitPart, fruitZone, fruitMut, fruitSize = findAnyFruitInSelectedZones()
+            end
+
+            -- [1] ผลไม้ติดสถานะเก็บก่อนเสมอ (โหมด Normal Farm เก็บผลที่ผ่านตัวกรองก่อนทุกผล)
+            if fruitObj and fruitPart and (fruitMut or not mutatedStrMode) then
+                goCollectFruit(fruitObj, fruitPart, fruitZone, fruitMut, fruitSize)
+                continue
             end
 
             -- [2] หาต้นไม้ (ถ้าเป็นโหมด Mutated -> Str จะเลือกเฉพาะต้นติดสถานะ)
@@ -1530,7 +1946,7 @@ local function startFarmLoop()
                         return computeStandPosition(hrpNow, part.Position, STAND_DISTANCE)
                     end,
                     CHOP_RANGE - 2,
-                    15,
+                    25,
                     currentRun,
                     function() return isTreeAlive(tree) end,
                     nil
@@ -1604,8 +2020,11 @@ local function startFarmLoop()
                         end
                     end
                 end
+            elseif fruitObj and fruitPart then
+                -- [3] ไม่มีต้นติดสถานะ -> ไปเก็บผลใหญ่ที่ผ่านตัวกรอง
+                goCollectFruit(fruitObj, fruitPart, fruitZone, fruitMut, fruitSize)
             else
-                -- [3] ไม่มีต้นติดสถานะให้ตัด -> ถ้าเปิดโหมด Mutated -> Str ให้กลับบ้านไปตี TrainingLog เพิ่ม STR
+                -- [4] ไม่มีอะไรให้ทำ -> ถ้าเปิดโหมด Mutated -> Str ให้กลับบ้านไปตี TrainingLog เพิ่ม STR
                 if mutatedStrMode then
                     trainStrAtBase(travelRemote, currentRun, treeChop)
                     isTrainingStr = false
@@ -1650,7 +2069,7 @@ end
 minBtn.MouseButton1Click:Connect(function()
     isMinimized = not isMinimized
     minBtn.Text = isMinimized and "+" or "-"
-    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 416) }, 0.2)
+    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 454) }, 0.2)
 end)
 
 farmModeBtn.MouseButton1Click:Connect(function()
@@ -1747,16 +2166,15 @@ setSpotBtn.MouseButton1Click:Connect(function()
 end)
 
 noclipBtn.MouseButton1Click:Connect(function()
-    noclipEnabled = not noclipEnabled
-    if noclipEnabled then
-        noclipBtn.Text = "Noclip: ON"
+    usePathfinding = not usePathfinding
+    if usePathfinding then
+        noclipBtn.Text = "Path: ON"
         tweenProp(noclipBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
         tweenProp(noclipStroke, { Color = Color3.fromRGB(74, 222, 128) })
     else
-        noclipBtn.Text = "Noclip: OFF"
+        noclipBtn.Text = "Path: OFF"
         tweenProp(noclipBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
         tweenProp(noclipStroke, { Color = Color3.fromRGB(75, 80, 98) })
-        restoreCollision()
     end
 end)
 
@@ -1789,6 +2207,47 @@ speedInput.FocusLost:Connect(function()
         applyWalkSpeedValue(num)
     else
         speedInput.Text = tostring(targetWalkSpeed)
+    end
+end)
+
+local FRUIT_FILTER_COLORS = {
+    { bg = Color3.fromRGB(219, 39, 119), stroke = Color3.fromRGB(244, 114, 182) },
+    { bg = Color3.fromRGB(217, 119, 6), stroke = Color3.fromRGB(251, 191, 36) },
+    { bg = Color3.fromRGB(45, 49, 62), stroke = Color3.fromRGB(75, 80, 98) },
+}
+
+fruitFilterBtn.MouseButton1Click:Connect(function()
+    fruitFilterMode = fruitFilterMode % #FRUIT_FILTER_NAMES + 1
+    fruitFilterBtn.Text = FRUIT_FILTER_NAMES[fruitFilterMode]
+    tweenProp(fruitFilterBtn, { BackgroundColor3 = FRUIT_FILTER_COLORS[fruitFilterMode].bg })
+    tweenProp(fruitFilterStroke, { Color = FRUIT_FILTER_COLORS[fruitFilterMode].stroke })
+    ignoredFruits = {}
+end)
+
+local function applyMinFruitSize(newSize)
+    newSize = math.clamp(math.floor(newSize * 10 + 0.5) / 10, 0, 1000000)
+    minFruitSize = newSize
+    if newSize == math.floor(newSize) then
+        sizeInput.Text = string.format("%d", newSize)
+    else
+        sizeInput.Text = string.format("%.1f", newSize)
+    end
+end
+
+sizeMinusBtn.MouseButton1Click:Connect(function()
+    applyMinFruitSize(minFruitSize - 1)
+end)
+
+sizePlusBtn.MouseButton1Click:Connect(function()
+    applyMinFruitSize(minFruitSize + 1)
+end)
+
+sizeInput.FocusLost:Connect(function()
+    local num = tonumber(sizeInput.Text)
+    if num then
+        applyMinFruitSize(num)
+    else
+        applyMinFruitSize(minFruitSize)
     end
 end)
 
@@ -1834,7 +2293,6 @@ end)
 
 closeBtn.MouseButton1Click:Connect(function()
     setFarmingState(false)
-    noclipEnabled = false
     walkSpeedEnabled = false
     espEnabled = false
     clearAllESP()
