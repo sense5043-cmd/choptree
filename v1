@@ -1,4 +1,4 @@
--- [[ EggGame Auto Tree Farm + Mutated Priority + ESP + GroundFruits + Noclip + WalkSpeed ]] --
+-- [[ EggGame Auto Tree Farm + Mutated->Str Mode + ESP + GroundFruits + Noclip + WalkSpeed ]] --
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -75,8 +75,8 @@ espFolder.Name = "TreeESPFolder"
 espFolder.Parent = screenGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 276, 0, 382)
-frame.Position = UDim2.new(0.03, 0, 0.22, 0)
+frame.Size = UDim2.new(0, 276, 0, 416)
+frame.Position = UDim2.new(0.03, 0, 0.2, 0)
 frame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 frame.BorderSizePixel = 0
 frame.ClipsDescendants = true
@@ -120,7 +120,7 @@ local title = Instance.new("TextLabel")
 title.Size = UDim2.new(1, -96, 1, 0)
 title.Position = UDim2.new(0, 26, 0, 0)
 title.BackgroundTransparency = 1
-title.Text = "Auto Chop & Fruit"
+title.Text = "Auto Chop & Str"
 title.TextColor3 = Color3.fromRGB(245, 247, 255)
 title.TextSize = 14
 title.Font = Enum.Font.GothamBold
@@ -181,13 +181,27 @@ statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
 statusLabel.Parent = statusBox
 
+-- ปุ่มสลับโหมดฟาร์ม (Normal Farm / Mutated -> Str)
+local farmModeBtn = Instance.new("TextButton")
+farmModeBtn.Size = UDim2.new(0, 248, 0, 30)
+farmModeBtn.Position = UDim2.new(0, 14, 0, 90)
+farmModeBtn.BackgroundColor3 = Color3.fromRGB(124, 58, 237)
+farmModeBtn.Text = "Mode: Mutated -> Train Str"
+farmModeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+farmModeBtn.TextSize = 11
+farmModeBtn.Font = Enum.Font.GothamBold
+farmModeBtn.BorderSizePixel = 0
+farmModeBtn.Parent = frame
+addCorner(farmModeBtn, 8)
+local farmModeStroke = addStroke(farmModeBtn, Color3.fromRGB(167, 139, 250), 1, 0.3)
+
 -- Zone Selector Row
 local zoneTitle = Instance.new("TextLabel")
 zoneTitle.Size = UDim2.new(0, 248, 0, 16)
-zoneTitle.Position = UDim2.new(0, 14, 0, 90)
+zoneTitle.Position = UDim2.new(0, 14, 0, 126)
 zoneTitle.BackgroundTransparency = 1
-zoneTitle.Text = "SELECT ZONE"
-zoneTitle.TextColor3 = Color3.fromRGB(130, 138, 160)
+zoneTitle.Text = "MAX ZONE (Zone1 -> Selected)"
+zoneTitle.TextColor3 = Color3.fromRGB(167, 139, 250)
 zoneTitle.TextSize = 10
 zoneTitle.Font = Enum.Font.GothamBold
 zoneTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -195,7 +209,7 @@ zoneTitle.Parent = frame
 
 local zoneBox = Instance.new("Frame")
 zoneBox.Size = UDim2.new(0, 248, 0, 34)
-zoneBox.Position = UDim2.new(0, 14, 0, 108)
+zoneBox.Position = UDim2.new(0, 14, 0, 144)
 zoneBox.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
 zoneBox.BorderSizePixel = 0
 zoneBox.Parent = frame
@@ -239,7 +253,7 @@ addCorner(nextZoneBtn, 6)
 -- Main Toggle Button
 local toggleBtn = Instance.new("TextButton")
 toggleBtn.Size = UDim2.new(0, 248, 0, 42)
-toggleBtn.Position = UDim2.new(0, 14, 0, 152)
+toggleBtn.Position = UDim2.new(0, 14, 0, 186)
 toggleBtn.BackgroundColor3 = Color3.fromRGB(220, 53, 69)
 toggleBtn.Text = "AUTO FARM : OFF  [F6]"
 toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -253,7 +267,7 @@ local toggleStroke = addStroke(toggleBtn, Color3.fromRGB(248, 113, 113), 1, 0.4)
 -- Settings Row 1
 local moveModeBtn = Instance.new("TextButton")
 moveModeBtn.Size = UDim2.new(0, 121, 0, 32)
-moveModeBtn.Position = UDim2.new(0, 14, 0, 202)
+moveModeBtn.Position = UDim2.new(0, 14, 0, 236)
 moveModeBtn.BackgroundColor3 = Color3.fromRGB(37, 99, 235)
 moveModeBtn.Text = "Move: Walk"
 moveModeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -266,7 +280,7 @@ local moveStroke = addStroke(moveModeBtn, Color3.fromRGB(96, 165, 250), 1, 0.35)
 
 local equipBtn = Instance.new("TextButton")
 equipBtn.Size = UDim2.new(0, 121, 0, 32)
-equipBtn.Position = UDim2.new(0, 141, 0, 202)
+equipBtn.Position = UDim2.new(0, 141, 0, 236)
 equipBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
 equipBtn.Text = "Auto Equip: ON"
 equipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -280,7 +294,7 @@ local equipStroke = addStroke(equipBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
 -- Settings Row 2
 local fruitBtn = Instance.new("TextButton")
 fruitBtn.Size = UDim2.new(0, 121, 0, 32)
-fruitBtn.Position = UDim2.new(0, 14, 0, 240)
+fruitBtn.Position = UDim2.new(0, 14, 0, 274)
 fruitBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
 fruitBtn.Text = "Auto Fruit: ON"
 fruitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -293,7 +307,7 @@ local fruitStroke = addStroke(fruitBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
 
 local setSpotBtn = Instance.new("TextButton")
 setSpotBtn.Size = UDim2.new(0, 121, 0, 32)
-setSpotBtn.Position = UDim2.new(0, 141, 0, 240)
+setSpotBtn.Position = UDim2.new(0, 141, 0, 274)
 setSpotBtn.BackgroundColor3 = Color3.fromRGB(217, 119, 6)
 setSpotBtn.Text = "Set Return Spot"
 setSpotBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -307,7 +321,7 @@ addStroke(setSpotBtn, Color3.fromRGB(251, 191, 36), 1, 0.35)
 -- Settings Row 3 (Noclip + WalkSpeed)
 local noclipBtn = Instance.new("TextButton")
 noclipBtn.Size = UDim2.new(0, 90, 0, 32)
-noclipBtn.Position = UDim2.new(0, 14, 0, 278)
+noclipBtn.Position = UDim2.new(0, 14, 0, 312)
 noclipBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
 noclipBtn.Text = "Noclip: ON"
 noclipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -320,7 +334,7 @@ local noclipStroke = addStroke(noclipBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
 
 local speedBoxContainer = Instance.new("Frame")
 speedBoxContainer.Size = UDim2.new(0, 152, 0, 32)
-speedBoxContainer.Position = UDim2.new(0, 110, 0, 278)
+speedBoxContainer.Position = UDim2.new(0, 110, 0, 312)
 speedBoxContainer.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
 speedBoxContainer.BorderSizePixel = 0
 speedBoxContainer.Parent = frame
@@ -379,7 +393,7 @@ addCorner(speedPlusBtn, 6)
 -- Settings Row 4 (Mutated First + ESP)
 local mutatedBtn = Instance.new("TextButton")
 mutatedBtn.Size = UDim2.new(0, 121, 0, 32)
-mutatedBtn.Position = UDim2.new(0, 14, 0, 316)
+mutatedBtn.Position = UDim2.new(0, 14, 0, 350)
 mutatedBtn.BackgroundColor3 = Color3.fromRGB(217, 119, 6)
 mutatedBtn.Text = "Mutated 1st: ON"
 mutatedBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -392,7 +406,7 @@ local mutatedStroke = addStroke(mutatedBtn, Color3.fromRGB(251, 191, 36), 1, 0.3
 
 local espBtn = Instance.new("TextButton")
 espBtn.Size = UDim2.new(0, 121, 0, 32)
-espBtn.Position = UDim2.new(0, 141, 0, 316)
+espBtn.Position = UDim2.new(0, 141, 0, 350)
 espBtn.BackgroundColor3 = Color3.fromRGB(14, 165, 233)
 espBtn.Text = "ESP: ON"
 espBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -405,7 +419,7 @@ local espStroke = addStroke(espBtn, Color3.fromRGB(56, 189, 248), 1, 0.35)
 
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Size = UDim2.new(0, 248, 0, 20)
-hintLabel.Position = UDim2.new(0, 14, 0, 354)
+hintLabel.Position = UDim2.new(0, 14, 0, 388)
 hintLabel.BackgroundTransparency = 1
 hintLabel.Text = "Drag header to move  •  [F6] Toggle  •  [-] Fold"
 hintLabel.TextColor3 = Color3.fromRGB(105, 112, 132)
@@ -414,7 +428,7 @@ hintLabel.Font = Enum.Font.GothamMedium
 hintLabel.Parent = frame
 
 ----------------------------------------------------------------------
--- ลอจิกตรวจจับต้นไม้ติดสถานะ (Mutation/Status) + ESP + Auto Farm
+-- ลอจิกหลัก: Mutated -> Str Mode, Normal Farm, ESP, GroundFruits, Noclip, WalkSpeed
 ----------------------------------------------------------------------
 local isFarming = false
 local isMinimized = false
@@ -425,6 +439,7 @@ local noclipEnabled = true
 local walkSpeedEnabled = true
 local prioritizeMutated = true
 local espEnabled = true
+local mutatedStrMode = true -- true = โหมดตัดต้นติดสถานะ + เก็บผล -> หมดแล้วกลับบ้านเพิ่ม STR
 local targetWalkSpeed = 32
 local farmRunId = 0
 
@@ -433,6 +448,13 @@ local STAND_DISTANCE = 4.5
 local CHOP_INTERVAL = 0.18
 local TWEEN_SPEED = 45
 local ZONE_SCAN_PAD = 20
+
+-- ตั้งค่าการยืนตี TrainingLog (วัดจาก "ขอบ" ของท่อนไม้ ไม่ใช่จุดกลาง)
+local TRAIN_GAP = 3            -- ระยะที่อยากยืนห่างจากขอบท่อนไม้
+local TRAIN_MIN_GAP = 1.2      -- ใกล้กว่านี้ = จมเข้าไปแล้ว ต้องถอยออก
+local TRAIN_MAX_GAP = 6        -- ไกลกว่านี้ = ตีไม่ถึง ต้องเดินเข้าไป
+local TRAIN_SWING_INTERVAL = 0.25
+local isTrainingStr = false    -- ระหว่างตี TrainingLog จะปิด Noclip ชั่วคราว ไม่ให้ตัวจมเข้าไปในท่อนไม้
 
 local zoneList = {}
 local selectedZoneIdx = 1
@@ -482,7 +504,7 @@ steppedConn = RunService.Stepped:Connect(function()
     local char, _, hum = getCharacterParts()
     if not char then return end
 
-    if noclipEnabled then
+    if noclipEnabled and not isTrainingStr then
         for _, part in ipairs(char:GetDescendants()) do
             if part:IsA("BasePart") and part.CanCollide then
                 part.CanCollide = false
@@ -551,7 +573,9 @@ local function isTreeAlive(tree)
     return true
 end
 
--- ตรวจจับว่าต้นไม้ติดสถานะ/กลายพันธุ์หรือไม่ (Attributes / Value / Particle / Light / Special Material)
+----------------------------------------------------------------------
+-- ตรวจจับ Mutation / Status + ESP
+----------------------------------------------------------------------
 local MUTATION_KEYS = { "mutat", "variant", "status", "effect", "trait", "weather", "aura", "modifier", "shiny" }
 local IGNORED_FX_NAMES = { "hit", "chop", "wood", "chip", "break", "damage", "swing" }
 
@@ -585,7 +609,6 @@ end
 local function getTreeMutation(tree)
     if not tree or not tree.Parent then return nil end
 
-    -- 1. เช็ก Attribute บนตัวต้นไม้และผลไม้ที่ห้อยอยู่ (HangingFruit)
     local attrMatch = checkContainerAttributes(tree)
     if attrMatch then return attrMatch end
 
@@ -595,7 +618,6 @@ local function getTreeMutation(tree)
         if attrMatch then return attrMatch end
     end
 
-    -- 2. เช็ก Value Objects หรือ Visual Status Effects (ParticleEmitter, Sparkles, PointLight, Fire, Special Material)
     for _, desc in ipairs(tree:GetDescendants()) do
         if (desc:IsA("StringValue") or desc:IsA("BoolValue")) and hasAnyKeyword(desc.Name, MUTATION_KEYS) then
             if desc:IsA("StringValue") and desc.Value ~= "" then
@@ -640,9 +662,6 @@ local function getMutationColor(mutText)
     return Color3.fromRGB(251, 146, 60)
 end
 
-----------------------------------------------------------------------
--- ระบบ ESP ต้นไม้ติดสถานะ
-----------------------------------------------------------------------
 local function removeTreeESP(tree)
     local entry = espEntries[tree]
     if entry then
@@ -749,7 +768,7 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------------------------
--- ขอบเขตโซนและระบบเดินเก็บ/ตัด
+-- โซน, อาณาเขต, อาวุธ (Axe / Bat), TrainingLog
 ----------------------------------------------------------------------
 local function isInsidePartXZ(pos, part, pad)
     local rel = part.CFrame:PointToObjectSpace(pos)
@@ -891,33 +910,29 @@ local function refreshZoneList()
 end
 refreshZoneList()
 
-local function equipAxe()
+local function equipToolByKeyword(keyword)
     if not autoEquip then return end
     local char, _, hum = getCharacterParts()
     if not char or not hum or hum.Health <= 0 then return end
 
     local currentTool = char:FindFirstChildOfClass("Tool")
-    if currentTool and currentTool.Name:lower():find("axe") then
+    if currentTool and currentTool.Name:lower():find(keyword) then
         return
     end
 
     local backpack = localPlayer:FindFirstChild("Backpack")
     if not backpack then return end
 
-    local chosenTool = nil
     for _, item in ipairs(backpack:GetChildren()) do
-        if item:IsA("Tool") and item.Name:lower():find("axe") then
-            chosenTool = item
+        if item:IsA("Tool") and item.Name:lower():find(keyword) then
+            pcall(function() hum:EquipTool(item) end)
             break
         end
     end
-
-    if chosenTool then
-        pcall(function() hum:EquipTool(chosenTool) end)
-    end
 end
 
-local function getSelectedZones()
+-- ดึงรายชื่อโซนเป้าหมาย (ในโหมด Mutated -> Str จะสแกนตั้งแต่ Zone1 ถึงโซนที่เลือกไว้)
+local function getTargetZones()
     local lobby = workspace:FindFirstChild("Lobby")
     local treeZones = lobby and lobby:FindFirstChild("TreeZones")
     if not treeZones then return {} end
@@ -931,6 +946,18 @@ local function getSelectedZones()
                 table.insert(zones, zone)
             end
         end
+    elseif mutatedStrMode then
+        local maxNum = tonumber(choice:match("%d+")) or 1
+        for _, zone in ipairs(treeZones:GetChildren()) do
+            local zn = tonumber(zone.Name:match("%d+"))
+            if zn and zn <= maxNum and zone:FindFirstChild("Trees") then
+                table.insert(zones, zone)
+            end
+        end
+        if #zones == 0 then
+            local z = treeZones:FindFirstChild(choice)
+            if z then table.insert(zones, z) end
+        end
     else
         local zone = treeZones:FindFirstChild(choice)
         if zone then
@@ -941,12 +968,12 @@ local function getSelectedZones()
     return zones
 end
 
--- หาต้นไม้ (หาก Mutated 1st เปิดอยู่ จะเลือกต้นติดสถานะใกล้สุดก่อนเสมอ)
-local function getClosestTree()
+-- หาต้นไม้ (mutatedOnly = true จะหาเฉพาะต้นติดสถานะที่เราตัดได้เท่านั้น)
+local function getClosestTree(mutatedOnly)
     local _, hrp = getCharacterParts()
     if not hrp then return nil, nil, nil, nil end
 
-    local zones = getSelectedZones()
+    local zones = getTargetZones()
     local now = os.clock()
 
     local bestMutTree, bestMutPart, bestMutZone, bestMutName = nil, nil, nil, nil
@@ -964,7 +991,7 @@ local function getClosestTree()
                     local part = getTreePart(tree)
                     if part then
                         local dist = (hrp.Position - part.Position).Magnitude
-                        local mut = prioritizeMutated and getTreeMutation(tree) or nil
+                        local mut = (mutatedOnly or prioritizeMutated) and getTreeMutation(tree) or nil
                         if mut then
                             if dist < minMutDist then
                                 minMutDist = dist
@@ -973,7 +1000,7 @@ local function getClosestTree()
                                 bestMutZone = zone
                                 bestMutName = mut
                             end
-                        else
+                        elseif not mutatedOnly then
                             if dist < minNormDist then
                                 minNormDist = dist
                                 bestNormTree = tree
@@ -989,6 +1016,9 @@ local function getClosestTree()
 
     if bestMutTree then
         return bestMutTree, bestMutPart, bestMutZone, bestMutName
+    end
+    if mutatedOnly then
+        return nil, nil, nil, nil
     end
     return bestNormTree, bestNormPart, bestNormZone, nil
 end
@@ -1113,7 +1143,7 @@ local function findAnyFruitInSelectedZones()
     if not groundFruits then return nil, nil, nil end
 
     local choice = zoneList[selectedZoneIdx]
-    local zones = getSelectedZones()
+    local zones = getTargetZones()
     local bestFruit, bestPart, bestZone = nil, nil, nil
     local minDist = math.huge
     local now = os.clock()
@@ -1180,7 +1210,7 @@ end
 
 local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, currentRun)
     local zoneText = targetZone and targetZone.Name or ""
-    setStatus("Priority 1: Pick " .. fruitObj.Name .. (zoneText ~= "" and (" (" .. zoneText .. ")") or ""), Color3.fromRGB(245, 158, 11))
+    setStatus("Pick Fruit: " .. fruitObj.Name .. (zoneText ~= "" and (" (" .. zoneText .. ")") or ""), Color3.fromRGB(245, 158, 11))
 
     local arrived = moveToTarget(
         function()
@@ -1262,6 +1292,191 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
     end
 end
 
+-- หา TrainingLog ใน Plot ของตัวเอง (เช็ก Owner ก่อน หากไม่มีใช้ต้นที่ใกล้สุดหลัง Travel("Base"))
+local function findMyTrainingLog()
+    local plots = workspace:FindFirstChild("Plots")
+    if not plots then return nil, nil end
+
+    for _, plot in ipairs(plots:GetChildren()) do
+        local ownerId = plot:GetAttribute("OwnerId") or plot:GetAttribute("UserId") or plot:GetAttribute("PlayerId")
+        local ownerName = plot:GetAttribute("Owner") or plot:GetAttribute("Player")
+        if ownerId == localPlayer.UserId or ownerName == localPlayer.Name then
+            local base = plot:FindFirstChild("Base")
+            local training = base and base:FindFirstChild("Training")
+            local log = training and training:FindFirstChild("TrainingLog")
+            if log then
+                local part = log.PrimaryPart or log:FindFirstChild("Bark") or log:FindFirstChildWhichIsA("BasePart")
+                return log, part
+            end
+        end
+    end
+
+    local _, hrp = getCharacterParts()
+    local bestLog, bestPart, bestDist = nil, nil, math.huge
+    for _, plot in ipairs(plots:GetChildren()) do
+        local base = plot:FindFirstChild("Base")
+        local training = base and base:FindFirstChild("Training")
+        local log = training and training:FindFirstChild("TrainingLog")
+        if log then
+            local part = log.PrimaryPart or log:FindFirstChild("Bark") or log:FindFirstChildWhichIsA("BasePart")
+            if part and hrp then
+                local d = (hrp.Position - part.Position).Magnitude
+                if d < bestDist then
+                    bestDist = d
+                    bestLog = log
+                    bestPart = part
+                end
+            end
+        end
+    end
+    return bestLog, bestPart
+end
+
+-- หาจุดกลาง + รัศมีของ TrainingLog (ใช้ BoundingBox ของทั้งโมเดล จะได้รู้ว่าขอบท่อนไม้อยู่ตรงไหน)
+local function getLogCenterAndRadius(logModel, logPart)
+    local center = logPart.Position
+    local radius = math.max(logPart.Size.X, logPart.Size.Z) * 0.5
+    if logModel and logModel:IsA("Model") then
+        local ok, cf, size = pcall(function()
+            local c, s = logModel:GetBoundingBox()
+            return c, s
+        end)
+        if ok and cf and size then
+            center = cf.Position
+            radius = math.max(size.X, size.Z) * 0.5
+        end
+    end
+    -- กันกรณีโมเดลมีของแปะยาวๆ ทำให้รัศมีใหญ่เกินจริง
+    radius = math.clamp(radius, 1, 8)
+    return center, radius
+end
+
+local function flatDistance(a, b)
+    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+
+-- หันหน้าเข้าหาท่อนไม้ (ไม้ตีมี hitbox อยู่ด้านหน้าตัวละคร)
+local function faceTowards(hrp, pos)
+    local look = Vector3.new(pos.X, hrp.Position.Y, pos.Z)
+    if (look - hrp.Position).Magnitude > 0.1 then
+        hrp.CFrame = CFrame.lookAt(hrp.Position, look)
+    end
+end
+
+-- วาร์ปกลับบ้านไปตี TrainingLog เพิ่ม STR จนกว่าจะมีต้นไม้ติดสถานะเกิดใหม่
+local function trainStrAtBase(travelRemote, currentRun, treeChop)
+    setStatus("No mutated trees -> Travel Base...", Color3.fromRGB(167, 139, 250))
+    if travelRemote then
+        pcall(function()
+            travelRemote:FireServer("Base")
+        end)
+        task.wait(0.8)
+    end
+
+    if not isFarming or currentRun ~= farmRunId or not screenGui.Parent then return end
+
+    local logModel, logPart = findMyTrainingLog()
+    if not logModel or not logPart then
+        setStatus("TrainingLog not found, waiting...", Color3.fromRGB(245, 158, 11))
+        task.wait(1.5)
+        return
+    end
+
+    setStatus("Walking to TrainingLog...", Color3.fromRGB(167, 139, 250))
+    moveToTarget(
+        function()
+            local _, curHrp = getCharacterParts()
+            if not curHrp or not logPart or not logPart.Parent then return nil end
+            local center, radius = getLogCenterAndRadius(logModel, logPart)
+            return computeStandPosition(curHrp, center, radius + TRAIN_GAP)
+        end,
+        1.5,
+        12,
+        currentRun,
+        function() return logPart and logPart.Parent ~= nil end,
+        nil
+    )
+
+    if not isFarming or currentRun ~= farmRunId or not screenGui.Parent then return end
+
+    -- ปิด Noclip ชั่วคราวระหว่างตี ไม่ให้ตัวเดินทะลุเข้าไปในท่อนไม้
+    isTrainingStr = true
+    restoreCollision()
+
+    local lastCheck = 0
+    local lastSwing = 0
+    while isFarming and currentRun == farmRunId and screenGui.Parent and mutatedStrMode do
+        local char, curHrp, curHum = getCharacterParts()
+        if not char or not curHrp or not curHum or curHum.Health <= 0 then
+            task.wait(0.4)
+            continue
+        end
+        if not logPart or not logPart.Parent then
+            break
+        end
+
+        local center, radius = getLogCenterAndRadius(logModel, logPart)
+        local gap = flatDistance(curHrp.Position, center) - radius
+        local standPos = computeStandPosition(curHrp, center, radius + TRAIN_GAP)
+
+        if gap < 0 then
+            -- จมเข้าไปในท่อนไม้แล้ว -> ดึงตัวออกมายืนที่ขอบทันที
+            setStatus(string.format("Too close (%.1f) -> stepping back", gap), Color3.fromRGB(245, 158, 11))
+            curHrp.CFrame = CFrame.new(standPos, Vector3.new(center.X, standPos.Y, center.Z))
+            task.wait(0.15)
+            continue
+        elseif gap < TRAIN_MIN_GAP or gap > TRAIN_MAX_GAP then
+            -- ใกล้หรือไกลเกินไป -> เดินไปจุดยืนที่เหมาะ แล้วรอให้ถึงก่อนค่อยตี
+            setStatus(string.format("Adjusting position (gap %.1f)", gap), Color3.fromRGB(167, 139, 250))
+            curHum:MoveTo(standPos)
+            task.wait(0.2)
+            continue
+        end
+
+        -- อยู่ในระยะพอดี: หยุดเดิน หันหน้าเข้าหาท่อนไม้ แล้วตี
+        curHum:MoveTo(curHrp.Position)
+        faceTowards(curHrp, center)
+
+        -- TrainingLog ต้องตีด้วย "ขวาน" (ช่อง 2) ไม่ใช่ไม้ตี (ไม้ตีมีไว้ขโมยผลไม้นอกพล็อต)
+        setStatus(string.format("Training STR at Base (gap %.1f)", gap), Color3.fromRGB(192, 132, 252))
+        equipToolByKeyword("axe")
+        local tool = char:FindFirstChildOfClass("Tool")
+        local now = os.clock()
+        if now - lastSwing >= TRAIN_SWING_INTERVAL then
+            lastSwing = now
+            if tool and tool.Name:lower():find("axe") then
+                pcall(function() tool:Activate() end)
+            end
+            -- ยิง remote ตัดไม้ใส่ TrainingLog ด้วย (เผื่อเกมใช้ remote ตัวเดียวกับต้นไม้)
+            if treeChop then
+                pcall(function() treeChop:FireServer(logModel) end)
+            end
+        end
+
+        -- เช็กทุก 1.5 วินาทีว่ามีต้นไม้ติดสถานะหรือผลไม้เกิดใหม่หรือยัง
+        if now - lastCheck >= 1.5 then
+            lastCheck = now
+            local hasMutTree = getClosestTree(true)
+            local hasFruit = autoCollectFruit and findAnyFruitInSelectedZones() or nil
+            if hasMutTree or hasFruit then
+                isTrainingStr = false
+                setStatus("Mutated tree found! Back to Trees...", Color3.fromRGB(251, 191, 36))
+                if travelRemote then
+                    pcall(function()
+                        travelRemote:FireServer("Trees")
+                    end)
+                    task.wait(0.8)
+                end
+                return
+            end
+        end
+
+        task.wait(0.1)
+    end
+
+    isTrainingStr = false
+end
+
 local function startFarmLoop()
     farmRunId = farmRunId + 1
     local currentRun = farmRunId
@@ -1270,6 +1485,7 @@ local function startFarmLoop()
         local eggGame = ReplicatedStorage:FindFirstChild("EggGame") or ReplicatedStorage:WaitForChild("EggGame", 10)
         local remotes = eggGame and (eggGame:FindFirstChild("Remotes") or eggGame:WaitForChild("Remotes", 10))
         local treeChop = remotes and (remotes:FindFirstChild("TreeChop") or remotes:WaitForChild("TreeChop", 10))
+        local travelRemote = remotes and remotes:FindFirstChild("Travel")
 
         if not treeChop then
             setStatus("Error: TreeChop remote missing", Color3.fromRGB(248, 113, 113))
@@ -1277,43 +1493,57 @@ local function startFarmLoop()
         end
 
         while isFarming and currentRun == farmRunId and screenGui.Parent do
-            -- [ลำดับที่ 1] เก็บผลไม้ที่ตกอยู่บนพื้นในโซนก่อนเสมอ
+            -- [1] เก็บผลไม้ที่ตกอยู่บนพื้นในโซนก่อนเสมอ
             if autoCollectFruit then
                 local fruitObj, fruitPart, fruitZone = findAnyFruitInSelectedZones()
                 if fruitObj and fruitPart then
+                    -- ถ้าอยู่แถว Base ให้ Travel("Trees") ก่อนเดินไปเก็บ
+                    local _, curHrp = getCharacterParts()
+                    if travelRemote and curHrp and (curHrp.Position - fruitPart.Position).Magnitude > 140 then
+                        pcall(function() travelRemote:FireServer("Trees") end)
+                        task.wait(0.7)
+                    end
                     collectOneFruitAndReturn(fruitObj, fruitPart, fruitZone, currentRun)
                     task.wait(0.1)
                     continue
                 end
             end
 
-            -- [ลำดับที่ 2] หาต้นไม้ (หาก Mutated 1st เปิดอยู่ จะเลือกต้นติดสถานะก่อน)
-            local tree, part, _, mutName = getClosestTree()
+            -- [2] หาต้นไม้ (ถ้าเป็นโหมด Mutated -> Str จะเลือกเฉพาะต้นติดสถานะ)
+            local tree, part, _, mutName = getClosestTree(mutatedStrMode)
 
             if tree and part then
+                local _, curHrp = getCharacterParts()
+                if travelRemote and curHrp and (curHrp.Position - part.Position).Magnitude > 140 then
+                    setStatus("Traveling to Trees...", Color3.fromRGB(96, 165, 250))
+                    pcall(function() travelRemote:FireServer("Trees") end)
+                    task.wait(0.7)
+                end
+
                 local labelPrefix = mutName and ("[" .. mutName .. "] ") or ""
                 setStatus("Moving: " .. labelPrefix .. tree.Name, mutName and Color3.fromRGB(251, 191, 36) or Color3.fromRGB(96, 165, 250))
 
                 local arrived = moveToTarget(
                     function()
-                        local _, curHrp = getCharacterParts()
-                        if not curHrp or not part or not part.Parent then return nil end
-                        return computeStandPosition(curHrp, part.Position, STAND_DISTANCE)
+                        local _, hrpNow = getCharacterParts()
+                        if not hrpNow or not part or not part.Parent then return nil end
+                        return computeStandPosition(hrpNow, part.Position, STAND_DISTANCE)
                     end,
                     CHOP_RANGE - 2,
-                    14,
+                    15,
                     currentRun,
                     function() return isTreeAlive(tree) end,
                     nil
                 )
 
                 if not arrived and isFarming and currentRun == farmRunId and isTreeAlive(tree) then
-                    ignoredTrees[tree] = os.clock() + 5
+                    ignoredTrees[tree] = os.clock() + 8
                 end
 
                 if arrived and isFarming and currentRun == farmRunId and screenGui.Parent then
                     setStatus("Chopping: " .. labelPrefix .. tree.Name, mutName and Color3.fromRGB(251, 191, 36) or Color3.fromRGB(34, 197, 94))
                     local chopStart = os.clock()
+                    local startHP = tree:GetAttribute("Health") or tree:GetAttribute("HP")
                     local choppedDown = false
 
                     while isFarming and currentRun == farmRunId and screenGui.Parent do
@@ -1322,18 +1552,18 @@ local function startFarmLoop()
                             break
                         end
 
-                        local char, curHrp, curHum = getCharacterParts()
-                        if not char or not curHrp or not curHum or curHum.Health <= 0 then
+                        local char, hrpNow, curHum = getCharacterParts()
+                        if not char or not hrpNow or not curHum or curHum.Health <= 0 then
                             break
                         end
 
                         local treePos = part.Position
-                        equipAxe()
+                        equipToolByKeyword("axe")
 
-                        local dist = (Vector3.new(curHrp.Position.X, 0, curHrp.Position.Z) - Vector3.new(treePos.X, 0, treePos.Z)).Magnitude
+                        local dist = (Vector3.new(hrpNow.Position.X, 0, hrpNow.Position.Z) - Vector3.new(treePos.X, 0, treePos.Z)).Magnitude
                         if dist > CHOP_RANGE then
                             if useWalkMode then
-                                curHum:MoveTo(computeStandPosition(curHrp, treePos, STAND_DISTANCE))
+                                curHum:MoveTo(computeStandPosition(hrpNow, treePos, STAND_DISTANCE))
                             else
                                 break
                             end
@@ -1347,8 +1577,18 @@ local function startFarmLoop()
                             pcall(function() tool:Activate() end)
                         end
 
-                        if os.clock() - chopStart > 25 then
-                            ignoredTrees[tree] = os.clock() + 5
+                        local elapsed = os.clock() - chopStart
+                        -- หากตัดไป 4 วิแล้วเลือดต้นไม้ไม่ลดเลย แสดงว่าแรงยังไม่พอ ให้ข้ามต้นนี้
+                        if type(startHP) == "number" and elapsed >= 4 then
+                            local curHP = tree:GetAttribute("Health") or tree:GetAttribute("HP")
+                            if type(curHP) == "number" and curHP >= startHP then
+                                ignoredTrees[tree] = os.clock() + 30
+                                break
+                            end
+                        end
+
+                        if elapsed > 25 then
+                            ignoredTrees[tree] = os.clock() + 10
                             break
                         end
 
@@ -1365,12 +1605,19 @@ local function startFarmLoop()
                     end
                 end
             else
-                setStatus("Waiting trees (" .. zoneList[selectedZoneIdx] .. ")...", Color3.fromRGB(245, 158, 11))
-                task.wait(0.5)
+                -- [3] ไม่มีต้นติดสถานะให้ตัด -> ถ้าเปิดโหมด Mutated -> Str ให้กลับบ้านไปตี TrainingLog เพิ่ม STR
+                if mutatedStrMode then
+                    trainStrAtBase(travelRemote, currentRun, treeChop)
+                    isTrainingStr = false
+                else
+                    setStatus("Waiting trees (" .. zoneList[selectedZoneIdx] .. ")...", Color3.fromRGB(245, 158, 11))
+                    task.wait(0.5)
+                end
             end
 
             task.wait(0.05)
         end
+        isTrainingStr = false
     end)
 end
 
@@ -1383,6 +1630,7 @@ local function setFarmingState(state)
         startFarmLoop()
     else
         farmRunId = farmRunId + 1
+        isTrainingStr = false
         toggleBtn.Text = "AUTO FARM : OFF  [F6]"
         tweenProp(toggleBtn, { BackgroundColor3 = Color3.fromRGB(220, 53, 69) })
         tweenProp(toggleStroke, { Color = Color3.fromRGB(248, 113, 113) })
@@ -1402,7 +1650,24 @@ end
 minBtn.MouseButton1Click:Connect(function()
     isMinimized = not isMinimized
     minBtn.Text = isMinimized and "+" or "-"
-    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 382) }, 0.2)
+    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 416) }, 0.2)
+end)
+
+farmModeBtn.MouseButton1Click:Connect(function()
+    mutatedStrMode = not mutatedStrMode
+    if mutatedStrMode then
+        farmModeBtn.Text = "Mode: Mutated -> Train Str"
+        tweenProp(farmModeBtn, { BackgroundColor3 = Color3.fromRGB(124, 58, 237) })
+        tweenProp(farmModeStroke, { Color = Color3.fromRGB(167, 139, 250) })
+        zoneTitle.Text = "MAX ZONE (Zone1 -> Selected)"
+        zoneTitle.TextColor3 = Color3.fromRGB(167, 139, 250)
+    else
+        farmModeBtn.Text = "Mode: Normal Farm"
+        tweenProp(farmModeBtn, { BackgroundColor3 = Color3.fromRGB(37, 99, 235) })
+        tweenProp(farmModeStroke, { Color = Color3.fromRGB(96, 165, 250) })
+        zoneTitle.Text = "SELECT ZONE"
+        zoneTitle.TextColor3 = Color3.fromRGB(130, 138, 160)
+    end
 end)
 
 prevZoneBtn.MouseButton1Click:Connect(function()
