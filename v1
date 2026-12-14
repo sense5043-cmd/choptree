@@ -1129,23 +1129,41 @@ local function refreshZoneList()
 end
 refreshZoneList()
 
-local function equipToolByKeyword(keyword)
-    if not autoEquip then return end
+-- เช็กว่าเป็นขวานไหม: ดูจากชื่อ / ToolTip / Attribute (เผื่อชื่อขวานไม่มีคำว่า Axe)
+local AXE_KEYWORDS = { "axe", "hatchet", "chop", "lumber", "cleaver" }
+local function isAxeTool(tool)
+    if not tool or not tool:IsA("Tool") then return false end
+    if hasAnyKeyword(tool.Name, AXE_KEYWORDS) then return true end
+    if tool.ToolTip ~= "" and hasAnyKeyword(tool.ToolTip, AXE_KEYWORDS) then return true end
+    for _, v in pairs(tool:GetAttributes()) do
+        if type(v) == "string" and hasAnyKeyword(v, AXE_KEYWORDS) then return true end
+    end
+    return false
+end
+
+local function toolMatches(tool, keyword)
+    if keyword == "axe" then return isAxeTool(tool) end
+    return tool:IsA("Tool") and tool.Name:lower():find(keyword, 1, true) ~= nil
+end
+
+-- force = true: ถือให้แม้ปิด Auto Equip (ใช้กับ Auto Swing)
+local function equipToolByKeyword(keyword, force)
+    if not autoEquip and not force then return end
     local char, _, hum = getCharacterParts()
     if not char or not hum or hum.Health <= 0 then return end
 
     local currentTool = char:FindFirstChildOfClass("Tool")
-    if currentTool and currentTool.Name:lower():find(keyword) then
-        return
+    if currentTool and toolMatches(currentTool, keyword) then
+        return currentTool
     end
 
     local backpack = localPlayer:FindFirstChild("Backpack")
     if not backpack then return end
 
     for _, item in ipairs(backpack:GetChildren()) do
-        if item:IsA("Tool") and item.Name:lower():find(keyword) then
+        if item:IsA("Tool") and toolMatches(item, keyword) then
             pcall(function() hum:EquipTool(item) end)
-            break
+            return item
         end
     end
 end
@@ -1862,29 +1880,42 @@ end
 
 -- เช็กข้อความบนจอของเกม (แคชผลไว้ 0.4 วิ กันเฟรมตก)
 local guiTextCache = {}
-local function isGuiTextVisible(word)
-    local c = guiTextCache[word]
+
+-- เช็กว่ามองเห็นจริงบนจอ (ตัวเอง + กรอบแม่ทุกชั้นต้อง Visible และ ScreenGui ต้อง Enabled)
+local function isOnScreen(obj)
+    local cur = obj
+    while cur and cur ~= localPlayer do
+        if cur:IsA("LayerCollector") then
+            return cur.Enabled
+        elseif cur:IsA("GuiObject") then
+            if not cur.Visible then return false end
+        end
+        cur = cur.Parent
+    end
+    return false
+end
+
+local function isGuiTextVisible(phrase)
+    local c = guiTextCache[phrase]
     if c and os.clock() - c.t < 0.4 then return c.v end
     local found = false
     local pGui = localPlayer:FindFirstChild("PlayerGui")
     if pGui then
         for _, obj in ipairs(pGui:GetDescendants()) do
-            if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" and obj.Text:lower():find(word, 1, true) then
-                local sg = obj:FindFirstAncestorWhichIsA("LayerCollector")
-                if not sg or sg.Enabled then
-                    found = true
-                    break
-                end
+            if obj:IsA("TextLabel") and obj.Text ~= "" and obj.Text:lower():find(phrase, 1, true) and isOnScreen(obj) then
+                found = true
+                break
             end
         end
     end
-    guiTextCache[word] = { t = os.clock(), v = found }
+    guiTextCache[phrase] = { t = os.clock(), v = found }
     return found
 end
 
 -- ตอนนี้ถือผลไม้อยู่ไหม (เกมขึ้น "Bring it to your incubator")
+local CARRY_HINT = "to your incubator"
 local function isHoldingFruit()
-    return isCarryingFruit or isGuiTextVisible("incubator")
+    return isCarryingFruit or isGuiTextVisible(CARRY_HINT)
 end
 
 local getMyIncubatorPos -- ประกาศไว้ก่อน (กำหนดค่าหลังส่วนหา Plot บ้านเรา)
@@ -1956,7 +1987,7 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
         local sawIncubatorHint = false
         local function isSecured()
             -- ข้อความ "Bring it to your incubator" เคยขึ้นแล้วหายไป = ส่งผลแล้ว
-            if isGuiTextVisible("incubator") then
+            if isGuiTextVisible(CARRY_HINT) then
                 sawIncubatorHint = true
             elseif sawIncubatorHint then
                 return true
@@ -2395,7 +2426,7 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
         local now = os.clock()
         if now - lastSwing >= TRAIN_SWING_INTERVAL then
             lastSwing = now
-            if tool and tool.Name:lower():find("axe") then
+            if tool and isAxeTool(tool) then
                 pcall(function() tool:Activate() end)
             end
             -- ยิง remote ตัดไม้ใส่ TrainingLog ด้วย (เผื่อเกมใช้ remote ตัวเดียวกับต้นไม้)
@@ -2505,9 +2536,13 @@ task.spawn(function()
         if isFarming and autoSwingEnabled and not isTrainingStr and not isHoldingFruit() then
             local char, hrp, hum = getCharacterParts()
             if char and hrp and hum and hum.Health > 0 then
-                equipToolByKeyword("axe")
+                -- หยิบขวานขึ้นมาถือทันทีตั้งแต่เริ่มวิ่ง (จากกระเป๋า/Hotbar) แล้วฟันไปเรื่อยๆ
+                equipToolByKeyword("axe", true)
                 local tool = char:FindFirstChildOfClass("Tool")
-                if tool and tool.Name:lower():find("axe") then
+                if not isAxeTool(tool) then
+                    setStatus("Auto Swing: no Axe found in Backpack!", Color3.fromRGB(248, 113, 113))
+                end
+                if tool and isAxeTool(tool) then
                     pcall(function() tool:Activate() end)
 
                     -- ฟันต้นไม้ที่เดินผ่าน (หาใหม่ทุก 0.5 วิ)
@@ -2653,7 +2688,7 @@ local function startFarmLoop()
                             treeChop:FireServer(tree)
                         end)
                         local tool = char:FindFirstChildOfClass("Tool")
-                        if tool and tool.Name:lower():find("axe") then
+                        if tool and isAxeTool(tool) then
                             pcall(function() tool:Activate() end)
                         end
 
