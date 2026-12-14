@@ -76,7 +76,7 @@ espFolder.Name = "TreeESPFolder"
 espFolder.Parent = screenGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 276, 0, 454)
+frame.Size = UDim2.new(0, 276, 0, 492)
 frame.Position = UDim2.new(0.03, 0, 0.2, 0)
 frame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 frame.BorderSizePixel = 0
@@ -488,9 +488,36 @@ sizePlusBtn.BorderSizePixel = 0
 sizePlusBtn.Parent = sizeBoxContainer
 addCorner(sizePlusBtn, 6)
 
+-- Settings Row 6 (Low GFX + No 3D)
+local lowGfxBtn = Instance.new("TextButton")
+lowGfxBtn.Size = UDim2.new(0, 121, 0, 32)
+lowGfxBtn.Position = UDim2.new(0, 14, 0, 426)
+lowGfxBtn.BackgroundColor3 = Color3.fromRGB(45, 49, 62)
+lowGfxBtn.Text = "Low GFX: OFF"
+lowGfxBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+lowGfxBtn.TextSize = 11
+lowGfxBtn.Font = Enum.Font.GothamBold
+lowGfxBtn.BorderSizePixel = 0
+lowGfxBtn.Parent = frame
+addCorner(lowGfxBtn, 8)
+local lowGfxStroke = addStroke(lowGfxBtn, Color3.fromRGB(75, 80, 98), 1, 0.35)
+
+local no3dBtn = Instance.new("TextButton")
+no3dBtn.Size = UDim2.new(0, 121, 0, 32)
+no3dBtn.Position = UDim2.new(0, 141, 0, 426)
+no3dBtn.BackgroundColor3 = Color3.fromRGB(45, 49, 62)
+no3dBtn.Text = "No 3D: OFF"
+no3dBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+no3dBtn.TextSize = 11
+no3dBtn.Font = Enum.Font.GothamBold
+no3dBtn.BorderSizePixel = 0
+no3dBtn.Parent = frame
+addCorner(no3dBtn, 8)
+local no3dStroke = addStroke(no3dBtn, Color3.fromRGB(75, 80, 98), 1, 0.35)
+
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Size = UDim2.new(0, 248, 0, 20)
-hintLabel.Position = UDim2.new(0, 14, 0, 426)
+hintLabel.Position = UDim2.new(0, 14, 0, 464)
 hintLabel.BackgroundTransparency = 1
 hintLabel.Text = "Drag header to move  •  [F6] Toggle  •  [-] Fold"
 hintLabel.TextColor3 = Color3.fromRGB(105, 112, 132)
@@ -532,6 +559,14 @@ local TRAIN_MIN_GAP = 1.2      -- ใกล้กว่านี้ = จมเ�
 local TRAIN_MAX_GAP = 6        -- ไกลกว่านี้ = ตีไม่ถึง ต้องเดินเข้าไป
 local TRAIN_SWING_INTERVAL = 0.25
 local isTrainingStr = false    -- กำลังตี TrainingLog อยู่หรือไม่
+local isCarryingFruit = false  -- กำลังถือผลไม้วิ่งกลับ (ห้ามบังคับ WalkSpeed ไม่งั้นเซิร์ฟเวอร์ดึงตัวกลับ = กระตุก)
+
+-- กราฟิก
+local lowGfxEnabled = false
+local no3dEnabled = false
+local gfxOriginal = setmetatable({}, { __mode = "k" }) -- เก็บค่าเดิมไว้คืนตอนปิด Low GFX
+local labelAddConn = nil
+local treeMutCache = setmetatable({}, { __mode = "k" }) -- แคชผลตรวจสถานะต้นไม้ (ลดการสแกนซ้ำ)
 
 local zoneList = {}
 local selectedZoneIdx = 1
@@ -583,7 +618,7 @@ steppedConn = RunService.Stepped:Connect(function()
     local char, _, hum = getCharacterParts()
     if not char then return end
 
-    if walkSpeedEnabled and hum and hum.Health > 0 then
+    if walkSpeedEnabled and not isCarryingFruit and hum and hum.Health > 0 then
         if hum.WalkSpeed ~= targetWalkSpeed then
             hum.WalkSpeed = targetWalkSpeed
         end
@@ -677,7 +712,7 @@ local function checkContainerAttributes(obj)
     return nil
 end
 
-local function getTreeMutation(tree)
+local function computeTreeMutation(tree)
     if not tree or not tree.Parent then return nil end
 
     local attrMatch = checkContainerAttributes(tree)
@@ -710,16 +745,32 @@ local function getTreeMutation(tree)
         elseif (desc:IsA("Sparkles") or desc:IsA("Fire") or desc:IsA("PointLight")) and desc.Enabled then
             return desc.Name ~= desc.ClassName and desc.Name or "Status"
         elseif desc:IsA("BasePart") and (desc.Name:find("Canopy") or (hanging and desc:IsDescendantOf(hanging))) then
-            if desc.Material == Enum.Material.Neon
-                or desc.Material == Enum.Material.Ice
-                or desc.Material == Enum.Material.Glass
-                or desc.Material == Enum.Material.ForceField then
-                return tostring(desc.Material.Name)
+            -- ใช้ Material เดิม (ก่อนเปิด Low GFX) จะได้ตรวจสถานะได้ถูก
+            local orig = gfxOriginal[desc]
+            local mat = (orig and orig.Material) or desc.Material
+            if mat == Enum.Material.Neon
+                or mat == Enum.Material.Ice
+                or mat == Enum.Material.Glass
+                or mat == Enum.Material.ForceField then
+                return tostring(mat.Name)
             end
         end
     end
 
     return nil
+end
+
+-- ใช้ผลตรวจเดิมซ้ำภายใน 2 วิ (เดิมสแกนทุกชิ้นของทุกต้นทุกรอบ = เฟรมตก)
+local function getTreeMutation(tree)
+    if not tree or not tree.Parent then return nil end
+    local now = os.clock()
+    local c = treeMutCache[tree]
+    if c and now - c.t < 2 then
+        return c.v or nil
+    end
+    local v = computeTreeMutation(tree)
+    treeMutCache[tree] = { t = now, v = v or false }
+    return v
 end
 
 local function getMutationColor(mutText)
@@ -838,7 +889,7 @@ end
 task.spawn(function()
     while screenGui.Parent do
         pcall(updateESP)
-        task.wait(0.6)
+        task.wait(1)
     end
     clearAllESP()
 end)
@@ -1114,21 +1165,37 @@ end
 ----------------------------------------------------------------------
 local barrierLabel = nil
 local lastBarrierScan = -100
-local BARRIER_SCAN_INTERVAL = 6
+
+-- เก็บรายชื่อ TextLabel ในแมพไว้ครั้งเดียว (+ ตัวที่เกิดใหม่) แทนการสแกนทั้งแมพซ้ำๆ ซึ่งทำให้เกมกระตุก
+local worldLabels = setmetatable({}, { __mode = "k" })
+local function trackWorldLabel(obj)
+    if obj:IsA("TextLabel") then
+        worldLabels[obj] = true
+    end
+end
+task.spawn(function()
+    local all = workspace:GetDescendants()
+    for i, obj in ipairs(all) do
+        trackWorldLabel(obj)
+        if i % 3000 == 0 then task.wait() end
+    end
+end)
+labelAddConn = workspace.DescendantAdded:Connect(trackWorldLabel)
 
 local function findBarrierLabel()
-    if barrierLabel and barrierLabel:IsDescendantOf(workspace) then
+    if barrierLabel and barrierLabel:IsDescendantOf(workspace)
+        and barrierLabel.Text:lower():find("opening", 1, true) then
         return barrierLabel
     end
     barrierLabel = nil
-    if os.clock() - lastBarrierScan < BARRIER_SCAN_INTERVAL then
+    if os.clock() - lastBarrierScan < 1 then
         return nil
     end
     lastBarrierScan = os.clock()
-    for _, obj in ipairs(workspace:GetDescendants()) do
-        if obj:IsA("TextLabel") and obj.Text:lower():find("opening in", 1, true) then
-            barrierLabel = obj
-            return obj
+    for lbl in pairs(worldLabels) do
+        if lbl.Parent and lbl.Text:lower():find("opening in", 1, true) then
+            barrierLabel = lbl
+            return lbl
         end
     end
     return nil
@@ -1153,21 +1220,32 @@ end
 ----------------------------------------------------------------------
 -- เดินแบบ Pathfinding (อ้อมสิ่งกีดขวางเอง) ถ้าหาทางไม่ได้จะเดินตรงแล้วกระโดดเมื่อติด
 ----------------------------------------------------------------------
-local function computePathWaypoints(fromPos, toPos)
-    local path = PathfindingService:CreatePath({
-        AgentRadius = 3,
-        AgentHeight = 6,
-        AgentCanJump = true,
-        AgentCanClimb = false,
-        WaypointSpacing = 4,
-    })
-    local ok = pcall(function()
-        path:ComputeAsync(fromPos, toPos)
-    end)
-    if ok and path.Status == Enum.PathStatus.Success then
-        local wps = path:GetWaypoints()
-        if #wps > 0 then
-            return wps
+-- ลองหาเส้นทางด้วยขนาดตัวใหญ่ก่อน ถ้าไม่ผ่าน (ทางแคบ/ประตู) ลองขนาดเล็กลง
+local PATH_AGENT_SIZES = {
+    { AgentRadius = 2.5, AgentHeight = 5.5 },
+    { AgentRadius = 1.5, AgentHeight = 5 },
+}
+
+local function computePathWaypoints(fromPos, toPos, sizeIdx)
+    local startIdx = sizeIdx or 1
+    for i = startIdx, #PATH_AGENT_SIZES do
+        local size = PATH_AGENT_SIZES[i]
+        local path = PathfindingService:CreatePath({
+            AgentRadius = size.AgentRadius,
+            AgentHeight = size.AgentHeight,
+            AgentCanJump = true,
+            AgentCanClimb = true,
+            WaypointSpacing = 3,
+            Costs = { Water = 20 },
+        })
+        local ok = pcall(function()
+            path:ComputeAsync(fromPos, toPos)
+        end)
+        if ok and path.Status == Enum.PathStatus.Success then
+            local wps = path:GetWaypoints()
+            if #wps > 0 then
+                return wps
+            end
         end
     end
     return nil
@@ -1177,7 +1255,15 @@ local function flatDist2(a, b)
     return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
 end
 
-local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, validateFn, stopEarlyFn)
+-- เดินไปจุดหนึ่งช่วงสั้นๆ (ใช้ตอนแก้ติด)
+local function walkBriefly(hum, pos, duration, jump)
+    hum:MoveTo(pos)
+    if jump then hum.Jump = true end
+    task.wait(duration)
+end
+
+-- fallbackGoalFn(curPos, targetPos): จุดสำรองเวลาหาเส้นทางไม่ได้ (เช่น ลูกศรนำทางตอนถือผลไม้)
+local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, validateFn, stopEarlyFn, fallbackGoalFn)
     local _, hrp, hum = getCharacterParts()
     if not hrp or not hum then return false end
 
@@ -1186,9 +1272,22 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
         local waypoints, wpIndex = nil, 1
         local pathTarget, pathTime = nil, 0
         local pathFailed = false
+        local pathSizeIdx = 1
+        local STEP = 0.1
+
+        -- ตรวจติด 2 แบบ: (1) ยืนนิ่งอยู่กับที่ (2) ขยับไปมาแต่ไม่เข้าใกล้เป้าเลย
         local lastPos = hrp.Position
-        local stuckTimer = 0
-        local STEP = 0.15
+        local stillTimer = 0
+        local bestDist = math.huge
+        local lastProgressTime = os.clock()
+        local stuckLevel = 0
+        local sideSign = 1
+
+        local function resetPath()
+            waypoints = nil
+            pathFailed = false
+            pathTime = 0
+        end
 
         while isFarming and currentRun == farmRunId and screenGui.Parent do
             if validateFn and not validateFn() then return false end
@@ -1200,17 +1299,24 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
             local targetPos = getTargetPosFn()
             if not targetPos then return false end
 
-            if flatDist2(curHrp.Position, targetPos) <= stopDist then
+            local distNow = flatDist2(curHrp.Position, targetPos)
+            if distNow <= stopDist then
                 return true
             end
 
-            -- คำนวณเส้นทางใหม่เมื่อ: ยังไม่มี / เป้าขยับ / ผ่านไป 3 วิ / ติดอยู่กับที่
+            -- นั่งอยู่บนเก้าอี้/ของ -> ลุกก่อน
+            if curHum.Sit then
+                curHum.Sit = false
+                curHum.Jump = true
+            end
+
+            -- คำนวณเส้นทางใหม่เมื่อ: ยังไม่มี / เป้าขยับ / ผ่านไป 2.5 วิ
             if usePathfinding then
                 local needPath = (not waypoints and not pathFailed)
                     or (pathTarget and flatDist2(pathTarget, targetPos) > 4)
-                    or (os.clock() - pathTime > 3)
+                    or (os.clock() - pathTime > 2.5)
                 if needPath then
-                    waypoints = computePathWaypoints(curHrp.Position, targetPos)
+                    waypoints = computePathWaypoints(curHrp.Position, targetPos, pathSizeIdx)
                     pathFailed = waypoints == nil
                     wpIndex = 2
                     pathTarget = targetPos
@@ -1222,7 +1328,7 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
 
             local moveGoal = targetPos
             if waypoints then
-                while wpIndex <= #waypoints and flatDist2(curHrp.Position, waypoints[wpIndex].Position) < 3 do
+                while wpIndex <= #waypoints and flatDist2(curHrp.Position, waypoints[wpIndex].Position) < 2.5 do
                     wpIndex = wpIndex + 1
                 end
                 local wp = waypoints[wpIndex]
@@ -1232,6 +1338,10 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
                         curHum.Jump = true
                     end
                 end
+            elseif fallbackGoalFn then
+                -- หาทางไม่ได้ -> ใช้จุดสำรอง (ถ้ามี)
+                local alt = fallbackGoalFn(curHrp.Position, targetPos)
+                if alt then moveGoal = alt end
             end
 
             curHum:MoveTo(moveGoal)
@@ -1239,22 +1349,66 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
 
             if stopEarlyFn and stopEarlyFn() then return true end
 
-            -- ติดอยู่กับที่ -> กระโดด + คำนวณเส้นทางใหม่
             local _, afterHrp = getCharacterParts()
             if afterHrp then
-                if flatDist2(afterHrp.Position, lastPos) < 0.4 then
-                    stuckTimer = stuckTimer + STEP
-                    if stuckTimer >= 1 then
-                        curHum.Jump = true
-                        waypoints = nil
-                        pathFailed = false
-                        pathTime = 0
-                        stuckTimer = 0
-                    end
+                local d = flatDist2(afterHrp.Position, targetPos)
+                if d < bestDist - 1 then
+                    bestDist = d
+                    lastProgressTime = os.clock()
+                    stuckLevel = 0
+                end
+
+                if flatDist2(afterHrp.Position, lastPos) < 0.3 then
+                    stillTimer = stillTimer + STEP
                 else
-                    stuckTimer = 0
+                    stillTimer = 0
                 end
                 lastPos = afterHrp.Position
+
+                local isStuck = stillTimer >= 0.8 or (os.clock() - lastProgressTime) >= 3
+                if isStuck then
+                    stuckLevel = stuckLevel + 1
+                    stillTimer = 0
+                    lastProgressTime = os.clock()
+
+                    -- ทิศไปหาเป้า + ทิศตั้งฉาก (ไว้เดินเบี่ยงซ้าย/ขวา)
+                    local toGoal = Vector3.new(moveGoal.X - afterHrp.Position.X, 0, moveGoal.Z - afterHrp.Position.Z)
+                    if toGoal.Magnitude < 0.1 then toGoal = afterHrp.CFrame.LookVector * Vector3.new(1, 0, 1) end
+                    toGoal = toGoal.Unit
+                    local side = Vector3.new(-toGoal.Z, 0, toGoal.X)
+                    local here = afterHrp.Position
+
+                    if stuckLevel == 1 then
+                        -- ขั้น 1: กระโดด + หาเส้นทางใหม่
+                        curHum.Jump = true
+                        resetPath()
+                    elseif stuckLevel == 2 then
+                        -- ขั้น 2: เบี่ยงข้าง แล้วหาเส้นทางใหม่ด้วยตัวเล็กลง
+                        walkBriefly(curHum, here + side * sideSign * 6, 0.6, true)
+                        sideSign = -sideSign
+                        pathSizeIdx = math.min(pathSizeIdx + 1, #PATH_AGENT_SIZES)
+                        resetPath()
+                    elseif stuckLevel == 3 then
+                        -- ขั้น 3: ถอยหลัง แล้วเบี่ยงอีกข้าง
+                        walkBriefly(curHum, here - toGoal * 5, 0.5, false)
+                        walkBriefly(curHum, here + side * sideSign * 8, 0.7, true)
+                        sideSign = -sideSign
+                        resetPath()
+                    elseif stuckLevel == 4 then
+                        -- ขั้น 4: เดินตรงไปหาเป้าโดยไม่ใช้ path ชั่วคราว + กระโดด
+                        walkBriefly(curHum, here + toGoal * 6, 0.6, true)
+                        resetPath()
+                    else
+                        -- ขั้น 5+: ยกตัวข้ามสิ่งกีดขวางเล็กน้อย แล้วเริ่มใหม่
+                        pcall(function()
+                            afterHrp.CFrame = afterHrp.CFrame + Vector3.new(0, 3, 0) + toGoal * 3
+                        end)
+                        curHum.Jump = true
+                        pathSizeIdx = 1
+                        resetPath()
+                        stuckLevel = 0
+                    end
+                end
             end
 
             if os.clock() - startTime >= maxTime then
@@ -1574,7 +1728,7 @@ end
 task.spawn(function()
     while screenGui.Parent do
         pcall(updateFruitESP)
-        task.wait(0.7)
+        task.wait(1)
     end
 end)
 
@@ -1592,17 +1746,26 @@ local function triggerPrompt(prompt)
     return true
 end
 
+-- เช็กข้อความ "secured" ใน PlayerGui (สแกนทุก 0.5 วิพอ เดิมสแกนทุกเฟรมทำให้เกมกระตุก)
+local lastSecuredScan = 0
+local lastSecuredResult = false
 local function hasSecuredNotification()
+    if os.clock() - lastSecuredScan < 0.5 then
+        return lastSecuredResult
+    end
+    lastSecuredScan = os.clock()
+    lastSecuredResult = false
     local pGui = localPlayer:FindFirstChild("PlayerGui")
     if not pGui then return false end
     for _, obj in ipairs(pGui:GetDescendants()) do
         if obj:IsA("TextLabel") and obj.Visible and obj.Text then
-            if obj.Text:lower():find("secured") then
-                return true
+            if obj.Text:lower():find("secured", 1, true) then
+                lastSecuredResult = true
+                break
             end
         end
     end
-    return false
+    return lastSecuredResult
 end
 
 local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, currentRun, tag)
@@ -1658,75 +1821,282 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
 
     if safeReturnPos and isFarming and currentRun == farmRunId and screenGui.Parent then
         setStatus("Returning to secure fruit...", Color3.fromRGB(56, 189, 248))
-        moveToTarget(
-            function() return safeReturnPos end,
-            customSpotSet and 6 or 12,
-            25,
-            currentRun,
-            nil,
-            function()
-                if not customSpotSet then
-                    if arrowFolder then
-                        local count = #arrowFolder:GetChildren()
-                        if count > 0 then
-                            sawArrows = true
-                        elseif sawArrows and count == 0 then
-                            return true
+        -- ระหว่างถือผลไม้ ปล่อยให้เกมคุม WalkSpeed เอง (ถ้าบังคับให้เร็ว เซิร์ฟเวอร์จะดึงตัวกลับ = กระตุก)
+        isCarryingFruit = true
+        local _, _, carryHum = getCharacterParts()
+        if carryHum and walkSpeedEnabled and carryHum.WalkSpeed == targetWalkSpeed then
+            carryHum.WalkSpeed = 16
+        end
+        -- เช็กว่าส่งผลเข้าเส้นชัยแล้วหรือยัง (ลูกศรนำทางหาย / ขึ้นข้อความ secured)
+        local function isSecured()
+            local folder = workspace:FindFirstChild("FruitRunArrowAir")
+            if folder then
+                local count = #folder:GetChildren()
+                if count > 0 then
+                    sawArrows = true
+                elseif sawArrows and count == 0 then
+                    return true
+                end
+            end
+            return hasSecuredNotification()
+        end
+
+        -- จุดสำรองเวลาหาเส้นทางไม่ได้: เดินตามลูกศรนำทางของเกม (ตัวที่ใกล้เราและอยู่ใกล้เส้นชัยกว่าเรา)
+        local function arrowFallback(curPos, dest)
+            local folder = workspace:FindFirstChild("FruitRunArrowAir")
+            if not folder then return nil end
+            local myDist = flatDist2(curPos, dest)
+            local best, bestD = nil, math.huge
+            for _, a in ipairs(folder:GetChildren()) do
+                local p = getFruitBasePart(a)
+                if p then
+                    local pos = p.Position
+                    if flatDist2(pos, dest) < myDist - 3 then
+                        local d = flatDist2(curPos, pos)
+                        if d > 2 and d < bestD then
+                            best, bestD = pos, d
                         end
                     end
-                    if hasSecuredNotification() then
-                        return true
-                    end
                 end
-                return false
             end
-        )
+            return best
+        end
+
+        -- ไม่ยอมทิ้งผลไม้: พยายามเดินกลับซ้ำจนกว่าจะส่งเข้าเส้นชัย (สูงสุด 120 วิ)
+        local returnStart = os.clock()
+        local attempt = 0
+        local secured = false
+        while isFarming and currentRun == farmRunId and screenGui.Parent and os.clock() - returnStart < 120 do
+            attempt = attempt + 1
+            setStatus(attempt == 1 and "Returning to secure fruit..." or ("Return stuck -> retry #" .. attempt), Color3.fromRGB(56, 189, 248))
+
+            local reached = moveToTarget(
+                function() return safeReturnPos end,
+                customSpotSet and 6 or 12,
+                40,
+                currentRun,
+                nil,
+                function()
+                    return (not customSpotSet) and isSecured()
+                end,
+                arrowFallback
+            )
+
+            if isSecured() then
+                secured = true
+                break
+            end
+            if reached then
+                -- ถึงจุดแล้ว รอเกมยืนยันแป๊บนึง
+                local t0 = os.clock()
+                while os.clock() - t0 < 1.5 and not isSecured() do
+                    task.wait(0.1)
+                end
+                secured = true
+                break
+            end
+            task.wait(0.2)
+        end
+        isCarryingFruit = false
 
         if isFarming and currentRun == farmRunId then
-            setStatus("Fruit Secured!", Color3.fromRGB(34, 197, 94))
+            if secured then
+                setStatus("Fruit Secured!", Color3.fromRGB(34, 197, 94))
+            else
+                setStatus("Couldn't reach finish (timeout)", Color3.fromRGB(248, 113, 113))
+            end
             task.wait(0.3)
         end
     end
 end
 
--- หา TrainingLog ใน Plot ของตัวเอง (เช็ก Owner ก่อน หากไม่มีใช้ต้นที่ใกล้สุดหลัง Travel("Base"))
-local function findMyTrainingLog()
+----------------------------------------------------------------------
+-- หา TrainingLog ของ "บ้านเราเท่านั้น"
+----------------------------------------------------------------------
+local myPlotCache = nil -- จำ Plot ของเราไว้ เมื่อยืนยันได้แล้ว
+
+local function flatDistance(a, b)
+    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
+end
+
+local function getPlotLog(plot)
+    local base = plot and plot:FindFirstChild("Base")
+    local training = base and base:FindFirstChild("Training")
+    local log = training and training:FindFirstChild("TrainingLog")
+    if not log then return nil, nil end
+    local part = log.PrimaryPart or log:FindFirstChild("Bark") or log:FindFirstChildWhichIsA("BasePart")
+    return log, part
+end
+
+local function valueIsMe(v)
+    if v == nil then return false end
+    if typeof(v) == "Instance" then return v == localPlayer end
+    if type(v) == "number" then return v == localPlayer.UserId end
+    if type(v) == "string" then
+        return v == localPlayer.Name or v == tostring(localPlayer.UserId)
+            or (localPlayer.DisplayName ~= "" and v == localPlayer.DisplayName)
+    end
+    return false
+end
+
+local OWNER_KEYS = { "owner", "user", "player", "claim" }
+
+-- เช็กว่า Plot นี้เป็นของเราจริงไหม (Attribute / ValueObject / ชื่อ Plot / ค่าที่เก็บไว้ในตัวผู้เล่น)
+local function isMyPlot(plot)
+    if valueIsMe(plot.Name) then return true end
+    for k, v in pairs(plot:GetAttributes()) do
+        if hasAnyKeyword(k, OWNER_KEYS) and valueIsMe(v) then return true end
+    end
+    for _, c in ipairs(plot:GetChildren()) do
+        if c:IsA("ValueBase") and hasAnyKeyword(c.Name, OWNER_KEYS) and valueIsMe(c.Value) then
+            return true
+        end
+    end
+    -- ผู้เล่นบางเกมเก็บชื่อ/เลข Plot ไว้ที่ตัวผู้เล่น
+    for k, v in pairs(localPlayer:GetAttributes()) do
+        if k:lower():find("plot", 1, true) and (v == plot.Name or v == plot) then return true end
+        if k:lower():find("plot", 1, true) and type(v) == "number" and tonumber(plot.Name:match("%d+")) == v then return true end
+    end
+    for _, c in ipairs(localPlayer:GetChildren()) do
+        if c:IsA("ValueBase") and c.Name:lower():find("plot", 1, true) and (c.Value == plot or c.Value == plot.Name) then
+            return true
+        end
+    end
+    return false
+end
+
+-- หา Log ของเราแบบยืนยันเจ้าของได้แน่นอนเท่านั้น
+local function findOwnedTrainingLog()
+    if myPlotCache and myPlotCache.Parent then
+        local log, part = getPlotLog(myPlotCache)
+        if log and part then return log, part end
+    end
+    myPlotCache = nil
+
     local plots = workspace:FindFirstChild("Plots")
     if not plots then return nil, nil end
-
     for _, plot in ipairs(plots:GetChildren()) do
-        local ownerId = plot:GetAttribute("OwnerId") or plot:GetAttribute("UserId") or plot:GetAttribute("PlayerId")
-        local ownerName = plot:GetAttribute("Owner") or plot:GetAttribute("Player")
-        if ownerId == localPlayer.UserId or ownerName == localPlayer.Name then
-            local base = plot:FindFirstChild("Base")
-            local training = base and base:FindFirstChild("Training")
-            local log = training and training:FindFirstChild("TrainingLog")
-            if log then
-                local part = log.PrimaryPart or log:FindFirstChild("Bark") or log:FindFirstChildWhichIsA("BasePart")
+        if isMyPlot(plot) then
+            local log, part = getPlotLog(plot)
+            if log and part then
+                myPlotCache = plot
                 return log, part
             end
         end
     end
+    return nil, nil
+end
 
+-- ใช้หลังกด Base แล้วเท่านั้น: Log ที่ใกล้สุด (ภายใน maxDist) = บ้านเรา -> จำ Plot นั้นไว้
+local function findNearestTrainingLogAfterTravel(maxDist)
+    local plots = workspace:FindFirstChild("Plots")
     local _, hrp = getCharacterParts()
-    local bestLog, bestPart, bestDist = nil, nil, math.huge
+    if not plots or not hrp then return nil, nil end
+    local bestPlot, bestLog, bestPart, bestDist = nil, nil, nil, maxDist
     for _, plot in ipairs(plots:GetChildren()) do
-        local base = plot:FindFirstChild("Base")
-        local training = base and base:FindFirstChild("Training")
-        local log = training and training:FindFirstChild("TrainingLog")
-        if log then
-            local part = log.PrimaryPart or log:FindFirstChild("Bark") or log:FindFirstChildWhichIsA("BasePart")
-            if part and hrp then
-                local d = (hrp.Position - part.Position).Magnitude
-                if d < bestDist then
-                    bestDist = d
-                    bestLog = log
-                    bestPart = part
-                end
+        local log, part = getPlotLog(plot)
+        if log and part then
+            local d = flatDistance(hrp.Position, part.Position)
+            if d < bestDist then
+                bestPlot, bestLog, bestPart, bestDist = plot, log, part, d
             end
         end
     end
+    if bestPlot then
+        myPlotCache = bestPlot
+    end
     return bestLog, bestPart
+end
+
+----------------------------------------------------------------------
+-- กดปุ่ม Base (ยิง remote ก่อน ถ้าตัวไม่วาร์ปค่อยกดปุ่ม Base บนจอ)
+----------------------------------------------------------------------
+local function findGuiButtonByText(word)
+    local pGui = localPlayer:FindFirstChild("PlayerGui")
+    if not pGui then return nil end
+    word = word:lower()
+    for _, obj in ipairs(pGui:GetDescendants()) do
+        if obj:IsA("TextButton") and obj.Visible and obj.Text:lower() == word then
+            return obj
+        elseif obj:IsA("TextLabel") and obj.Visible and obj.Text:lower() == word then
+            local btn = obj:FindFirstAncestorWhichIsA("GuiButton")
+            if btn and btn.Visible then return btn end
+        end
+    end
+    return nil
+end
+
+local function pressGuiButton(btn)
+    if not btn then return false end
+    for _, sigName in ipairs({ "Activated", "MouseButton1Click", "MouseButton1Down" }) do
+        local sig = btn[sigName]
+        if type(firesignal) == "function" and pcall(firesignal, sig) then
+            return true
+        end
+        if type(getconnections) == "function" then
+            local ok, conns = pcall(getconnections, sig)
+            if ok and conns and #conns > 0 then
+                for _, c in ipairs(conns) do
+                    pcall(function() c:Fire() end)
+                end
+                return true
+            end
+        end
+    end
+    -- สำรอง: จำลองคลิกเมาส์ตรงกลางปุ่ม
+    local ok = pcall(function()
+        local vim = game:GetService("VirtualInputManager")
+        local inset = game:GetService("GuiService"):GetGuiInset()
+        local pos = btn.AbsolutePosition + btn.AbsoluteSize / 2 + inset
+        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, true, game, 0)
+        task.wait(0.05)
+        vim:SendMouseButtonEvent(pos.X, pos.Y, 0, false, game, 0)
+    end)
+    return ok
+end
+
+local function waitForTeleport(startPos, timeout, currentRun)
+    local t0 = os.clock()
+    while os.clock() - t0 < timeout and isFarming and currentRun == farmRunId do
+        local _, hrp = getCharacterParts()
+        if hrp and (hrp.Position - startPos).Magnitude > 25 then
+            return true
+        end
+        task.wait(0.1)
+    end
+    return false
+end
+
+-- คืนค่า true ถ้าวาร์ปกลับบ้านสำเร็จ (หรืออยู่บ้านอยู่แล้ว)
+local function travelToBase(travelRemote, currentRun)
+    local _, hrp = getCharacterParts()
+    if not hrp then return false end
+
+    -- อยู่ข้าง Log บ้านเราอยู่แล้ว ไม่ต้องวาร์ป
+    local ownLog, ownPart = findOwnedTrainingLog()
+    if ownPart and flatDistance(hrp.Position, ownPart.Position) < 40 then
+        return true
+    end
+
+    local startPos = hrp.Position
+    setStatus("Going Base...", Color3.fromRGB(167, 139, 250))
+    if travelRemote then
+        pcall(function() travelRemote:FireServer("Base") end)
+        if waitForTeleport(startPos, 1.5, currentRun) then
+            task.wait(0.5)
+            return true
+        end
+    end
+
+    setStatus("Pressing Base button...", Color3.fromRGB(167, 139, 250))
+    local btn = findGuiButtonByText("Base")
+    if btn and pressGuiButton(btn) then
+        if waitForTeleport(startPos, 3, currentRun) then
+            task.wait(0.5)
+            return true
+        end
+    end
+    return false
 end
 
 -- หาจุดกลาง + รัศมีของ TrainingLog (ใช้ BoundingBox ของทั้งโมเดล จะได้รู้ว่าขอบท่อนไม้อยู่ตรงไหน)
@@ -1748,10 +2118,6 @@ local function getLogCenterAndRadius(logModel, logPart)
     return center, radius
 end
 
-local function flatDistance(a, b)
-    return (Vector3.new(a.X, 0, a.Z) - Vector3.new(b.X, 0, b.Z)).Magnitude
-end
-
 -- หันหน้าเข้าหาท่อนไม้ (ไม้ตีมี hitbox อยู่ด้านหน้าตัวละคร)
 local function faceTowards(hrp, pos)
     local look = Vector3.new(pos.X, hrp.Position.Y, pos.Z)
@@ -1762,20 +2128,28 @@ end
 
 -- วาร์ปกลับบ้านไปตี TrainingLog เพิ่ม STR จนกว่าจะมีต้นไม้ติดสถานะเกิดใหม่
 local function trainStrAtBase(travelRemote, currentRun, treeChop)
-    setStatus("No mutated trees -> Travel Base...", Color3.fromRGB(167, 139, 250))
-    if travelRemote then
-        pcall(function()
-            travelRemote:FireServer("Base")
-        end)
-        task.wait(0.8)
-    end
+    setStatus("No mutated trees -> Going Base...", Color3.fromRGB(167, 139, 250))
 
+    -- [1] กลับบ้านก่อนเสมอ (remote -> ถ้าไม่วาร์ปกดปุ่ม Base บนจอ)
+    local atBase = travelToBase(travelRemote, currentRun)
     if not isFarming or currentRun ~= farmRunId or not screenGui.Parent then return end
 
-    local logModel, logPart = findMyTrainingLog()
+    -- [2] หา Log บ้านเรา: ยืนยันเจ้าของได้ก่อน / ไม่งั้นใช้ Log ที่ใกล้สุดหลังวาร์ปกลับบ้านสำเร็จเท่านั้น
+    local logModel, logPart = findOwnedTrainingLog()
+    if not logModel and atBase then
+        logModel, logPart = findNearestTrainingLogAfterTravel(60)
+    end
     if not logModel or not logPart then
-        setStatus("TrainingLog not found, waiting...", Color3.fromRGB(245, 158, 11))
+        setStatus(atBase and "My TrainingLog not found, waiting..." or "Can't go Base, retrying...", Color3.fromRGB(245, 158, 11))
         task.wait(1.5)
+        return
+    end
+
+    -- [3] กันพลาด: Log อยู่ไกลเกิน = ยังไม่ได้อยู่บ้านเรา ห้ามเดินไปตีบ้านคนอื่น
+    local _, hrpCheck = getCharacterParts()
+    if hrpCheck and flatDistance(hrpCheck.Position, logPart.Position) > 60 then
+        setStatus("Not at my Base yet, retrying...", Color3.fromRGB(245, 158, 11))
+        task.wait(1)
         return
     end
 
@@ -1807,6 +2181,10 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
             continue
         end
         if not logPart or not logPart.Parent then
+            break
+        end
+        -- หลุดออกห่างบ้าน (โดนวาร์ป/ตาย) -> ออกไปเริ่มกด Base ใหม่
+        if flatDistance(curHrp.Position, logPart.Position) > 60 then
             break
         end
 
@@ -2069,7 +2447,7 @@ end
 minBtn.MouseButton1Click:Connect(function()
     isMinimized = not isMinimized
     minBtn.Text = isMinimized and "+" or "-"
-    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 454) }, 0.2)
+    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 492) }, 0.2)
 end)
 
 farmModeBtn.MouseButton1Click:Connect(function()
@@ -2210,6 +2588,144 @@ speedInput.FocusLost:Connect(function()
     end
 end)
 
+----------------------------------------------------------------------
+-- Low GFX (ลดกราฟิกให้ลื่น) + No 3D (ปิดการเรนเดอร์ฉาก 3D ทั้งหมด)
+----------------------------------------------------------------------
+local Lighting = game:GetService("Lighting")
+local gfxConn = nil
+local lightingOrig = nil
+
+local function saveOrig(obj, props)
+    if gfxOriginal[obj] then return end
+    local t = {}
+    for _, p in ipairs(props) do
+        local ok, v = pcall(function() return obj[p] end)
+        if ok then t[p] = v end
+    end
+    gfxOriginal[obj] = t
+end
+
+local function lowerObject(obj)
+    if obj:IsA("BasePart") then
+        saveOrig(obj, { "Material", "Reflectance", "CastShadow" })
+        obj.Material = Enum.Material.SmoothPlastic
+        obj.Reflectance = 0
+        obj.CastShadow = false
+    elseif obj:IsA("Decal") or obj:IsA("Texture") then
+        saveOrig(obj, { "Transparency" })
+        obj.Transparency = 1
+    elseif obj:IsA("ParticleEmitter") then
+        -- ไม่แตะ Enabled เพราะสคริปต์ใช้ตรวจสถานะต้นไม้/ผลไม้ -> ตั้ง Rate = 0 แทน
+        saveOrig(obj, { "Rate" })
+        obj.Rate = 0
+        pcall(function() obj:Clear() end)
+    elseif obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") then
+        saveOrig(obj, { "Enabled" })
+        obj.Enabled = false
+    end
+end
+
+local function applyLowLighting()
+    lightingOrig = lightingOrig or { GlobalShadows = Lighting.GlobalShadows, FogEnd = Lighting.FogEnd }
+    Lighting.GlobalShadows = false
+    Lighting.FogEnd = 1e9
+    for _, e in ipairs(Lighting:GetChildren()) do
+        if e:IsA("PostEffect") then
+            saveOrig(e, { "Enabled" })
+            e.Enabled = false
+        elseif e:IsA("Atmosphere") then
+            saveOrig(e, { "Density", "Haze", "Glare" })
+            e.Density = 0
+            e.Haze = 0
+            e.Glare = 0
+        end
+    end
+    local terrain = workspace:FindFirstChildOfClass("Terrain")
+    if terrain then
+        saveOrig(terrain, { "WaterWaveSize", "WaterWaveSpeed", "WaterReflectance", "WaterTransparency" })
+        pcall(function()
+            terrain.WaterWaveSize = 0
+            terrain.WaterWaveSpeed = 0
+            terrain.WaterReflectance = 0
+            terrain.WaterTransparency = 1
+        end)
+        pcall(function() terrain.Decoration = false end)
+    end
+    pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+end
+
+local function restoreGfx()
+    for obj, t in pairs(gfxOriginal) do
+        if obj.Parent then
+            for p, v in pairs(t) do
+                pcall(function() obj[p] = v end)
+            end
+        end
+    end
+    table.clear(gfxOriginal)
+    if lightingOrig then
+        Lighting.GlobalShadows = lightingOrig.GlobalShadows
+        Lighting.FogEnd = lightingOrig.FogEnd
+        lightingOrig = nil
+    end
+    pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic end)
+end
+
+local function setLowGfx(on)
+    lowGfxEnabled = on
+    if gfxConn then
+        gfxConn:Disconnect()
+        gfxConn = nil
+    end
+    if on then
+        lowGfxBtn.Text = "Low GFX: ON"
+        tweenProp(lowGfxBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(lowGfxStroke, { Color = Color3.fromRGB(74, 222, 128) })
+        applyLowLighting()
+        -- ทำทีละชุด กันเกมค้างตอนกดเปิด
+        task.spawn(function()
+            local all = workspace:GetDescendants()
+            for i, obj in ipairs(all) do
+                if not lowGfxEnabled then return end
+                pcall(lowerObject, obj)
+                if i % 1500 == 0 then task.wait() end
+            end
+        end)
+        gfxConn = workspace.DescendantAdded:Connect(function(obj)
+            if lowGfxEnabled then
+                pcall(lowerObject, obj)
+            end
+        end)
+    else
+        lowGfxBtn.Text = "Low GFX: OFF"
+        tweenProp(lowGfxBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(lowGfxStroke, { Color = Color3.fromRGB(75, 80, 98) })
+        restoreGfx()
+    end
+end
+
+local function setNo3d(on)
+    no3dEnabled = on
+    pcall(function() RunService:Set3dRenderingEnabled(not on) end)
+    if on then
+        no3dBtn.Text = "No 3D: ON"
+        tweenProp(no3dBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(no3dStroke, { Color = Color3.fromRGB(74, 222, 128) })
+    else
+        no3dBtn.Text = "No 3D: OFF"
+        tweenProp(no3dBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(no3dStroke, { Color = Color3.fromRGB(75, 80, 98) })
+    end
+end
+
+lowGfxBtn.MouseButton1Click:Connect(function()
+    setLowGfx(not lowGfxEnabled)
+end)
+
+no3dBtn.MouseButton1Click:Connect(function()
+    setNo3d(not no3dEnabled)
+end)
+
 local FRUIT_FILTER_COLORS = {
     { bg = Color3.fromRGB(219, 39, 119), stroke = Color3.fromRGB(244, 114, 182) },
     { bg = Color3.fromRGB(217, 119, 6), stroke = Color3.fromRGB(251, 191, 36) },
@@ -2297,6 +2813,11 @@ closeBtn.MouseButton1Click:Connect(function()
     espEnabled = false
     clearAllESP()
     restoreCollision()
+    setLowGfx(false)
+    setNo3d(false)
+    if labelAddConn then
+        labelAddConn:Disconnect()
+    end
     local _, _, hum = getCharacterParts()
     if hum then
         hum.WalkSpeed = 16
