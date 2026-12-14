@@ -76,7 +76,7 @@ espFolder.Name = "TreeESPFolder"
 espFolder.Parent = screenGui
 
 local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 276, 0, 492)
+frame.Size = UDim2.new(0, 276, 0, 562)
 frame.Position = UDim2.new(0.03, 0, 0.2, 0)
 frame.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
 frame.BorderSizePixel = 0
@@ -515,9 +515,93 @@ no3dBtn.Parent = frame
 addCorner(no3dBtn, 8)
 local no3dStroke = addStroke(no3dBtn, Color3.fromRGB(75, 80, 98), 1, 0.35)
 
+-- Settings Row 7 (Carry Speed: ความเร็วตอนถือผลไม้วิ่งกลับ)
+local carryBox = Instance.new("Frame")
+carryBox.Size = UDim2.new(0, 248, 0, 32)
+carryBox.Position = UDim2.new(0, 14, 0, 464)
+carryBox.BackgroundColor3 = Color3.fromRGB(25, 28, 36)
+carryBox.BorderSizePixel = 0
+carryBox.Parent = frame
+addCorner(carryBox, 8)
+addStroke(carryBox, Color3.fromRGB(45, 49, 64), 1, 0.2)
+
+local carryTitle = Instance.new("TextLabel")
+carryTitle.Size = UDim2.new(0, 72, 1, 0)
+carryTitle.Position = UDim2.new(0, 8, 0, 0)
+carryTitle.BackgroundTransparency = 1
+carryTitle.Text = "Carry Speed"
+carryTitle.TextColor3 = Color3.fromRGB(56, 189, 248)
+carryTitle.TextSize = 10
+carryTitle.Font = Enum.Font.GothamBold
+carryTitle.TextXAlignment = Enum.TextXAlignment.Left
+carryTitle.Parent = carryBox
+
+local carryToggleBtn = Instance.new("TextButton")
+carryToggleBtn.Size = UDim2.new(0, 50, 0, 24)
+carryToggleBtn.Position = UDim2.new(0, 82, 0.5, -12)
+carryToggleBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+carryToggleBtn.Text = "ON"
+carryToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+carryToggleBtn.TextSize = 10
+carryToggleBtn.Font = Enum.Font.GothamBold
+carryToggleBtn.BorderSizePixel = 0
+carryToggleBtn.Parent = carryBox
+addCorner(carryToggleBtn, 6)
+
+local carryMinusBtn = Instance.new("TextButton")
+carryMinusBtn.Size = UDim2.new(0, 22, 0, 24)
+carryMinusBtn.Position = UDim2.new(0, 140, 0.5, -12)
+carryMinusBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+carryMinusBtn.Text = "-"
+carryMinusBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+carryMinusBtn.TextSize = 13
+carryMinusBtn.Font = Enum.Font.GothamBold
+carryMinusBtn.BorderSizePixel = 0
+carryMinusBtn.Parent = carryBox
+addCorner(carryMinusBtn, 6)
+
+local carryInput = Instance.new("TextBox")
+carryInput.Size = UDim2.new(0, 46, 0, 24)
+carryInput.Position = UDim2.new(0, 166, 0.5, -12)
+carryInput.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+carryInput.Text = "28"
+carryInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+carryInput.TextSize = 11
+carryInput.Font = Enum.Font.GothamBold
+carryInput.ClearTextOnFocus = false
+carryInput.BorderSizePixel = 0
+carryInput.Parent = carryBox
+addCorner(carryInput, 6)
+
+local carryPlusBtn = Instance.new("TextButton")
+carryPlusBtn.Size = UDim2.new(0, 22, 0, 24)
+carryPlusBtn.Position = UDim2.new(0, 216, 0.5, -12)
+carryPlusBtn.BackgroundColor3 = Color3.fromRGB(36, 40, 52)
+carryPlusBtn.Text = "+"
+carryPlusBtn.TextColor3 = Color3.fromRGB(235, 240, 250)
+carryPlusBtn.TextSize = 13
+carryPlusBtn.Font = Enum.Font.GothamBold
+carryPlusBtn.BorderSizePixel = 0
+carryPlusBtn.Parent = carryBox
+addCorner(carryPlusBtn, 6)
+
+-- Settings Row 8 (Auto Swing: ถือขวานฟันไปตลอดทางระหว่างเดิน)
+local autoSwingBtn = Instance.new("TextButton")
+autoSwingBtn.Size = UDim2.new(0, 248, 0, 28)
+autoSwingBtn.Position = UDim2.new(0, 14, 0, 502)
+autoSwingBtn.BackgroundColor3 = Color3.fromRGB(22, 163, 74)
+autoSwingBtn.Text = "Auto Swing (Axe): ON"
+autoSwingBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+autoSwingBtn.TextSize = 11
+autoSwingBtn.Font = Enum.Font.GothamBold
+autoSwingBtn.BorderSizePixel = 0
+autoSwingBtn.Parent = frame
+addCorner(autoSwingBtn, 8)
+local autoSwingStroke = addStroke(autoSwingBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
+
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Size = UDim2.new(0, 248, 0, 20)
-hintLabel.Position = UDim2.new(0, 14, 0, 464)
+hintLabel.Position = UDim2.new(0, 14, 0, 536)
 hintLabel.BackgroundTransparency = 1
 hintLabel.Text = "Drag header to move  •  [F6] Toggle  •  [-] Fold"
 hintLabel.TextColor3 = Color3.fromRGB(105, 112, 132)
@@ -559,7 +643,11 @@ local TRAIN_MIN_GAP = 1.2      -- ใกล้กว่านี้ = จมเ�
 local TRAIN_MAX_GAP = 6        -- ไกลกว่านี้ = ตีไม่ถึง ต้องเดินเข้าไป
 local TRAIN_SWING_INTERVAL = 0.25
 local isTrainingStr = false    -- กำลังตี TrainingLog อยู่หรือไม่
-local isCarryingFruit = false  -- กำลังถือผลไม้วิ่งกลับ (ห้ามบังคับ WalkSpeed ไม่งั้นเซิร์ฟเวอร์ดึงตัวกลับ = กระตุก)
+local isCarryingFruit = false  -- กำลังถือผลไม้วิ่งกลับ
+-- ความเร็วตอนถือผลไม้ (แยกจาก Spd ปกติ) ถ้าเร็วเกินแล้วกระตุก = เซิร์ฟเวอร์ดึงตัวกลับ ให้ลดค่าลง
+local autoSwingEnabled = true  -- ถือขวานฟันไปเรื่อยๆ ระหว่างเดิน (ตัดต้นไม้ที่เดินผ่านไปด้วย)
+local carrySpeedEnabled = true
+local carryWalkSpeed = 28
 
 -- กราฟิก
 local lowGfxEnabled = false
@@ -618,7 +706,11 @@ steppedConn = RunService.Stepped:Connect(function()
     local char, _, hum = getCharacterParts()
     if not char then return end
 
-    if walkSpeedEnabled and not isCarryingFruit and hum and hum.Health > 0 then
+    if isCarryingFruit then
+        if carrySpeedEnabled and hum and hum.Health > 0 and hum.WalkSpeed ~= carryWalkSpeed then
+            hum.WalkSpeed = carryWalkSpeed
+        end
+    elseif walkSpeedEnabled and hum and hum.Health > 0 then
         if hum.WalkSpeed ~= targetWalkSpeed then
             hum.WalkSpeed = targetWalkSpeed
         end
@@ -1768,6 +1860,35 @@ local function hasSecuredNotification()
     return lastSecuredResult
 end
 
+-- เช็กข้อความบนจอของเกม (แคชผลไว้ 0.4 วิ กันเฟรมตก)
+local guiTextCache = {}
+local function isGuiTextVisible(word)
+    local c = guiTextCache[word]
+    if c and os.clock() - c.t < 0.4 then return c.v end
+    local found = false
+    local pGui = localPlayer:FindFirstChild("PlayerGui")
+    if pGui then
+        for _, obj in ipairs(pGui:GetDescendants()) do
+            if obj:IsA("TextLabel") and obj.Visible and obj.Text ~= "" and obj.Text:lower():find(word, 1, true) then
+                local sg = obj:FindFirstAncestorWhichIsA("LayerCollector")
+                if not sg or sg.Enabled then
+                    found = true
+                    break
+                end
+            end
+        end
+    end
+    guiTextCache[word] = { t = os.clock(), v = found }
+    return found
+end
+
+-- ตอนนี้ถือผลไม้อยู่ไหม (เกมขึ้น "Bring it to your incubator")
+local function isHoldingFruit()
+    return isCarryingFruit or isGuiTextVisible("incubator")
+end
+
+local getMyIncubatorPos -- ประกาศไว้ก่อน (กำหนดค่าหลังส่วนหา Plot บ้านเรา)
+
 local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, currentRun, tag)
     local zoneText = targetZone and targetZone.Name or ""
     setStatus("Pick Fruit: " .. (tag or "") .. fruitObj.Name .. (zoneText ~= "" and (" (" .. zoneText .. ")") or ""), Color3.fromRGB(245, 158, 11))
@@ -1803,6 +1924,8 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
     end
 
     if prompt and prompt.Enabled then
+        -- กันระบบ Auto Swing สลับไปถือขวานตอนเพิ่งหยิบผล (ผลจะหลุดมือ)
+        isCarryingFruit = true
         triggerPrompt(prompt)
         task.wait(0.35)
         if fruitObj.Parent and prompt.Parent and prompt.Enabled and isFarming and currentRun == farmRunId then
@@ -1812,6 +1935,8 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
     end
 
     if fruitObj and fruitObj.Parent and (not prompt or prompt.Enabled) then
+        -- หยิบไม่สำเร็จ
+        isCarryingFruit = false
         ignoredFruits[fruitObj] = os.clock() + 12
         return
     end
@@ -1821,14 +1946,21 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
 
     if safeReturnPos and isFarming and currentRun == farmRunId and screenGui.Parent then
         setStatus("Returning to secure fruit...", Color3.fromRGB(56, 189, 248))
-        -- ระหว่างถือผลไม้ ปล่อยให้เกมคุม WalkSpeed เอง (ถ้าบังคับให้เร็ว เซิร์ฟเวอร์จะดึงตัวกลับ = กระตุก)
+        -- ระหว่างถือผลไม้ใช้ Carry Speed แทน (ถ้าปิด Carry Speed จะปล่อยให้เกมคุมความเร็วเอง)
         isCarryingFruit = true
         local _, _, carryHum = getCharacterParts()
-        if carryHum and walkSpeedEnabled and carryHum.WalkSpeed == targetWalkSpeed then
+        if carryHum and not carrySpeedEnabled and walkSpeedEnabled and carryHum.WalkSpeed == targetWalkSpeed then
             carryHum.WalkSpeed = 16
         end
         -- เช็กว่าส่งผลเข้าเส้นชัยแล้วหรือยัง (ลูกศรนำทางหาย / ขึ้นข้อความ secured)
+        local sawIncubatorHint = false
         local function isSecured()
+            -- ข้อความ "Bring it to your incubator" เคยขึ้นแล้วหายไป = ส่งผลแล้ว
+            if isGuiTextVisible("incubator") then
+                sawIncubatorHint = true
+            elseif sawIncubatorHint then
+                return true
+            end
             local folder = workspace:FindFirstChild("FruitRunArrowAir")
             if folder then
                 local count = #folder:GetChildren()
@@ -1870,9 +2002,15 @@ local function collectOneFruitAndReturn(fruitObj, fruitPart, targetZone, current
             attempt = attempt + 1
             setStatus(attempt == 1 and "Returning to secure fruit..." or ("Return stuck -> retry #" .. attempt), Color3.fromRGB(56, 189, 248))
 
+            -- เป้าหมาย: Return Spot ที่ตั้งเอง > Incubator บ้านเรา ("Bring it to your incubator") > จุดเกิด
+            local function getReturnTarget()
+                if customSpotSet then return safeReturnPos end
+                local inc = getMyIncubatorPos and getMyIncubatorPos()
+                return inc or safeReturnPos
+            end
             local reached = moveToTarget(
-                function() return safeReturnPos end,
-                customSpotSet and 6 or 12,
+                getReturnTarget,
+                customSpotSet and 6 or 8,
                 40,
                 currentRun,
                 nil,
@@ -2067,7 +2205,35 @@ local function waitForTeleport(startPos, timeout, currentRun)
     return false
 end
 
+-- Respawn ตัวละครเพื่อกลับบ้านไวๆ (เกิดใหม่ที่บ้าน)
+local function respawnCharacter(currentRun)
+    local oldChar, _, hum = getCharacterParts()
+    if not oldChar or not hum then return false end
+    setStatus("Respawning to Base...", Color3.fromRGB(167, 139, 250))
+    pcall(function() hum.Health = 0 end)
+    task.wait(0.3)
+    if hum.Parent and hum.Health > 0 then
+        pcall(function() oldChar:BreakJoints() end)
+    end
+
+    local t0 = os.clock()
+    while os.clock() - t0 < 12 and isFarming and currentRun == farmRunId do
+        local newChar = localPlayer.Character
+        if newChar and newChar ~= oldChar then
+            local hrp = newChar:FindFirstChild("HumanoidRootPart") or newChar:WaitForChild("HumanoidRootPart", 5)
+            local newHum = newChar:FindFirstChildOfClass("Humanoid")
+            if hrp and newHum and newHum.Health > 0 then
+                task.wait(0.8) -- รอโหลดตัว/ของในมือให้เสร็จ
+                return true
+            end
+        end
+        task.wait(0.1)
+    end
+    return false
+end
+
 -- คืนค่า true ถ้าวาร์ปกลับบ้านสำเร็จ (หรืออยู่บ้านอยู่แล้ว)
+-- ลำดับ: remote Travel("Base") -> Respawn ตัวละคร -> กดปุ่ม Base บนจอ
 local function travelToBase(travelRemote, currentRun)
     local _, hrp = getCharacterParts()
     if not hrp then return false end
@@ -2087,6 +2253,18 @@ local function travelToBase(travelRemote, currentRun)
             return true
         end
     end
+
+    -- remote ไม่วาร์ป -> Respawn กลับบ้าน (ไวสุด)
+    if respawnCharacter(currentRun) then
+        local _, newHrp = getCharacterParts()
+        local _, ownPart2 = findOwnedTrainingLog()
+        -- ถ้ารู้ว่าบ้านเราอยู่ไหน เช็กว่าเกิดใกล้บ้านจริง / ถ้ายังไม่รู้ ถือว่าเกิดที่บ้าน
+        if not ownPart2 or (newHrp and flatDistance(newHrp.Position, ownPart2.Position) < 80) then
+            return true
+        end
+        startPos = newHrp and newHrp.Position or startPos
+    end
+    if not isFarming or currentRun ~= farmRunId then return false end
 
     setStatus("Pressing Base button...", Color3.fromRGB(167, 139, 250))
     local btn = findGuiButtonByText("Base")
@@ -2251,6 +2429,103 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
     isTrainingStr = false
 end
 
+----------------------------------------------------------------------
+-- Incubator บ้านเรา (ที่ส่งผลไม้)
+----------------------------------------------------------------------
+local incubatorCache = { plot = nil, part = nil }
+getMyIncubatorPos = function()
+    local plot = myPlotCache
+    if not (plot and plot.Parent) then
+        findOwnedTrainingLog()
+        plot = myPlotCache
+    end
+    if not plot then return nil end
+
+    if incubatorCache.plot == plot and incubatorCache.part and incubatorCache.part:IsDescendantOf(workspace) then
+        return incubatorCache.part.Position
+    end
+    incubatorCache.plot = plot
+    incubatorCache.part = nil
+    for _, d in ipairs(plot:GetDescendants()) do
+        if d.Name:lower():find("incubator", 1, true) then
+            local p = nil
+            if d:IsA("BasePart") then
+                p = d
+            elseif d:IsA("Model") then
+                p = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
+            end
+            if p then
+                incubatorCache.part = p
+                return p.Position
+            end
+        end
+    end
+    return nil
+end
+
+----------------------------------------------------------------------
+-- Auto Swing: ถือขวานฟันไปเรื่อยๆ ระหว่างเดิน + ตัดต้นไม้ที่อยู่ใกล้ตัวไปด้วย (เผื่อได้ผลยักษ์)
+-- (ไม่ทำตอนถือผลไม้อยู่ ไม่งั้นผลหลุดมือ / ไม่ทำตอนตี TrainingLog เพราะมีลูปของตัวเองแล้ว)
+----------------------------------------------------------------------
+local swingTreeChopRemote = nil
+local function getTreeChopRemote()
+    if swingTreeChopRemote and swingTreeChopRemote.Parent then return swingTreeChopRemote end
+    local eggGame = ReplicatedStorage:FindFirstChild("EggGame")
+    local remotes = eggGame and eggGame:FindFirstChild("Remotes")
+    swingTreeChopRemote = remotes and remotes:FindFirstChild("TreeChop")
+    return swingTreeChopRemote
+end
+
+local function findNearbyTree(hrp, range)
+    local lobby = workspace:FindFirstChild("Lobby")
+    local treeZones = lobby and lobby:FindFirstChild("TreeZones")
+    if not treeZones then return nil end
+    local best, bestD = nil, range
+    for _, zone in ipairs(treeZones:GetChildren()) do
+        local folder = zone:FindFirstChild("Trees")
+        if folder then
+            for _, tree in ipairs(folder:GetChildren()) do
+                local part = getTreePart(tree)
+                if part then
+                    local d = flatDist2(hrp.Position, part.Position)
+                    if d < bestD and isTreeAlive(tree) then
+                        best, bestD = tree, d
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+task.spawn(function()
+    local lastNearbyScan = 0
+    local nearbyTree = nil
+    while screenGui.Parent do
+        if isFarming and autoSwingEnabled and not isTrainingStr and not isHoldingFruit() then
+            local char, hrp, hum = getCharacterParts()
+            if char and hrp and hum and hum.Health > 0 then
+                equipToolByKeyword("axe")
+                local tool = char:FindFirstChildOfClass("Tool")
+                if tool and tool.Name:lower():find("axe") then
+                    pcall(function() tool:Activate() end)
+
+                    -- ฟันต้นไม้ที่เดินผ่าน (หาใหม่ทุก 0.5 วิ)
+                    if os.clock() - lastNearbyScan > 0.5 then
+                        lastNearbyScan = os.clock()
+                        nearbyTree = findNearbyTree(hrp, CHOP_RANGE)
+                    end
+                    local remote = getTreeChopRemote()
+                    if nearbyTree and remote and nearbyTree.Parent then
+                        pcall(function() remote:FireServer(nearbyTree) end)
+                    end
+                end
+            end
+        end
+        task.wait(0.25)
+    end
+end)
+
 local function startFarmLoop()
     farmRunId = farmRunId + 1
     local currentRun = farmRunId
@@ -2275,6 +2550,7 @@ local function startFarmLoop()
             end
             local tag = fruitMut and ("[" .. fruitMut .. "] ") or string.format("[%.1f] ", fruitSize or 0)
             collectOneFruitAndReturn(fruitObj, fruitPart, fruitZone, currentRun, tag)
+            isCarryingFruit = false
             task.wait(0.1)
         end
 
@@ -2326,7 +2602,12 @@ local function startFarmLoop()
                     CHOP_RANGE - 2,
                     25,
                     currentRun,
-                    function() return isTreeAlive(tree) end,
+                    function()
+                        -- คนอื่นตัดไปแล้ว / สถานะหายแล้ว -> เลิกเดินไปต้นนี้
+                        if not isTreeAlive(tree) then return false end
+                        if mutatedStrMode and mutName and not getTreeMutation(tree) then return false end
+                        return true
+                    end,
                     nil
                 )
 
@@ -2343,6 +2624,11 @@ local function startFarmLoop()
                     while isFarming and currentRun == farmRunId and screenGui.Parent do
                         if not isTreeAlive(tree) then
                             choppedDown = true
+                            break
+                        end
+                        -- โหมด Mutation: สถานะหายแล้ว (โดนคนอื่นตัด/หมดเวลา) -> ไม่ต้องยืนตัดต่อ
+                        if mutatedStrMode and mutName and not getTreeMutation(tree) then
+                            ignoredTrees[tree] = os.clock() + 30
                             break
                         end
 
@@ -2447,7 +2733,7 @@ end
 minBtn.MouseButton1Click:Connect(function()
     isMinimized = not isMinimized
     minBtn.Text = isMinimized and "+" or "-"
-    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 492) }, 0.2)
+    tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 562) }, 0.2)
 end)
 
 farmModeBtn.MouseButton1Click:Connect(function()
@@ -2717,6 +3003,43 @@ local function setNo3d(on)
         tweenProp(no3dStroke, { Color = Color3.fromRGB(75, 80, 98) })
     end
 end
+
+local function applyCarrySpeedValue(v)
+    carryWalkSpeed = math.clamp(math.floor(v), 1, 300)
+    carryInput.Text = tostring(carryWalkSpeed)
+end
+
+autoSwingBtn.MouseButton1Click:Connect(function()
+    autoSwingEnabled = not autoSwingEnabled
+    if autoSwingEnabled then
+        autoSwingBtn.Text = "Auto Swing (Axe): ON"
+        tweenProp(autoSwingBtn, { BackgroundColor3 = Color3.fromRGB(22, 163, 74) })
+        tweenProp(autoSwingStroke, { Color = Color3.fromRGB(74, 222, 128) })
+    else
+        autoSwingBtn.Text = "Auto Swing (Axe): OFF"
+        tweenProp(autoSwingBtn, { BackgroundColor3 = Color3.fromRGB(45, 49, 62) })
+        tweenProp(autoSwingStroke, { Color = Color3.fromRGB(75, 80, 98) })
+    end
+end)
+
+carryToggleBtn.MouseButton1Click:Connect(function()
+    carrySpeedEnabled = not carrySpeedEnabled
+    carryToggleBtn.Text = carrySpeedEnabled and "ON" or "OFF"
+    tweenProp(carryToggleBtn, { BackgroundColor3 = carrySpeedEnabled and Color3.fromRGB(22, 163, 74) or Color3.fromRGB(45, 49, 62) })
+end)
+
+carryMinusBtn.MouseButton1Click:Connect(function()
+    applyCarrySpeedValue(carryWalkSpeed - 2)
+end)
+
+carryPlusBtn.MouseButton1Click:Connect(function()
+    applyCarrySpeedValue(carryWalkSpeed + 2)
+end)
+
+carryInput.FocusLost:Connect(function()
+    local num = tonumber(carryInput.Text)
+    applyCarrySpeedValue(num or carryWalkSpeed)
+end)
 
 lowGfxBtn.MouseButton1Click:Connect(function()
     setLowGfx(not lowGfxEnabled)
