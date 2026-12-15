@@ -95,6 +95,7 @@ header.BorderSizePixel = 0
 header.Parent = frame
 addCorner(header, 12)
 
+do -- (ห่อด้วย do-end ลดจำนวนตัวแปร local ระดับบนสุด กันเกินลิมิต 200 ของ Luau)
 local headerCover = Instance.new("Frame")
 headerCover.Size = UDim2.new(1, 0, 0, 12)
 headerCover.Position = UDim2.new(0, 0, 1, -12)
@@ -127,6 +128,7 @@ title.TextSize = 14
 title.Font = Enum.Font.GothamBold
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Parent = header
+end
 
 local minBtn = Instance.new("TextButton")
 minBtn.Size = UDim2.new(0, 24, 0, 24)
@@ -441,6 +443,7 @@ sizeBoxContainer.Parent = frame
 addCorner(sizeBoxContainer, 8)
 addStroke(sizeBoxContainer, Color3.fromRGB(45, 49, 64), 1, 0.2)
 
+do
 local sizeTitle = Instance.new("TextLabel")
 sizeTitle.Size = UDim2.new(0, 32, 1, 0)
 sizeTitle.Position = UDim2.new(0, 4, 0, 0)
@@ -450,6 +453,7 @@ sizeTitle.TextColor3 = Color3.fromRGB(244, 114, 182)
 sizeTitle.TextSize = 10
 sizeTitle.Font = Enum.Font.GothamBold
 sizeTitle.Parent = sizeBoxContainer
+end
 
 local sizeMinusBtn = Instance.new("TextButton")
 sizeMinusBtn.Size = UDim2.new(0, 20, 0, 24)
@@ -525,6 +529,7 @@ carryBox.Parent = frame
 addCorner(carryBox, 8)
 addStroke(carryBox, Color3.fromRGB(45, 49, 64), 1, 0.2)
 
+do
 local carryTitle = Instance.new("TextLabel")
 carryTitle.Size = UDim2.new(0, 72, 1, 0)
 carryTitle.Position = UDim2.new(0, 8, 0, 0)
@@ -535,6 +540,7 @@ carryTitle.TextSize = 10
 carryTitle.Font = Enum.Font.GothamBold
 carryTitle.TextXAlignment = Enum.TextXAlignment.Left
 carryTitle.Parent = carryBox
+end
 
 local carryToggleBtn = Instance.new("TextButton")
 carryToggleBtn.Size = UDim2.new(0, 50, 0, 24)
@@ -599,6 +605,7 @@ autoSwingBtn.Parent = frame
 addCorner(autoSwingBtn, 8)
 local autoSwingStroke = addStroke(autoSwingBtn, Color3.fromRGB(74, 222, 128), 1, 0.4)
 
+do
 local hintLabel = Instance.new("TextLabel")
 hintLabel.Size = UDim2.new(0, 248, 0, 20)
 hintLabel.Position = UDim2.new(0, 14, 0, 536)
@@ -608,6 +615,7 @@ hintLabel.TextColor3 = Color3.fromRGB(105, 112, 132)
 hintLabel.TextSize = 10
 hintLabel.Font = Enum.Font.GothamMedium
 hintLabel.Parent = frame
+end
 
 ----------------------------------------------------------------------
 -- ลอจิกหลัก: Mutated -> Str Mode, Normal Farm, ESP, GroundFruits, Noclip, WalkSpeed
@@ -654,6 +662,8 @@ local lowGfxEnabled = false
 local no3dEnabled = false
 local gfxOriginal = setmetatable({}, { __mode = "k" }) -- เก็บค่าเดิมไว้คืนตอนปิด Low GFX
 local labelAddConn = nil
+local saveConfig = nil -- กำหนดค่าทีหลัง (ส่วน Save Config)
+local configLoading = false -- ระหว่างโหลด config ไม่ต้องเซฟซ้ำ
 local knownMutFruits = setmetatable({}, { __mode = "k" }) -- ผลที่หล่นจากต้นติดสถานะ -> ชื่อสถานะ
 local treeMutCache = setmetatable({}, { __mode = "k" }) -- แคชผลตรวจสถานะต้นไม้ (ลดการสแกนซ้ำ)
 
@@ -716,6 +726,53 @@ steppedConn = RunService.Stepped:Connect(function()
             hum.WalkSpeed = targetWalkSpeed
         end
     end
+end)
+
+----------------------------------------------------------------------
+-- Speed Boost: ถ้าเกมกด WalkSpeed ลง (เช่น ตอนขี่ Mount / ถือผล) จะเติมความเร็วส่วนที่ขาด
+-- ให้ถึงค่าที่ตั้งไว้จริงๆ โดยดันตัวไปตามทิศที่กำลังเดินทุกเฟรม (ลื่น ไม่กระตุก)
+----------------------------------------------------------------------
+local boostRayParams = RaycastParams.new()
+boostRayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local boostConn
+boostConn = RunService.Heartbeat:Connect(function(dt)
+    if not screenGui.Parent then
+        boostConn:Disconnect()
+        return
+    end
+
+    local char, hrp, hum = getCharacterParts()
+    if not char or not hrp or not hum or hum.Health <= 0 then return end
+
+    local target
+    if isCarryingFruit then
+        if not carrySpeedEnabled then return end
+        target = carryWalkSpeed
+    else
+        if not walkSpeedEnabled then return end
+        target = targetWalkSpeed
+    end
+
+    local md = hum.MoveDirection
+    if md.Magnitude < 0.1 or hum.Sit then return end
+    local state = hum:GetState()
+    if state == Enum.HumanoidStateType.Climbing or state == Enum.HumanoidStateType.Seated then return end
+
+    -- ความเร็วจริงตอนนี้ (แนวราบ) เทียบกับค่าที่ต้องการ -> เติมเฉพาะส่วนที่ขาด
+    local v = hrp.AssemblyLinearVelocity
+    local realSpeed = Vector3.new(v.X, 0, v.Z).Magnitude
+    local extra = math.min(target - realSpeed, target)
+    if extra <= 0.5 then return end
+
+    local dir = Vector3.new(md.X, 0, md.Z).Unit
+    local step = dir * extra * dt
+
+    -- กันดันทะลุกำแพง: ถ้าข้างหน้ามีของขวางใกล้ๆ ไม่ต้องดัน
+    boostRayParams.FilterDescendantsInstances = { char }
+    if workspace:Raycast(hrp.Position, dir * (step.Magnitude + 1.5), boostRayParams) then return end
+
+    hrp.CFrame = hrp.CFrame + step
 end)
 
 local function isChristmasProp(obj)
@@ -877,6 +934,38 @@ local function getMutationColor(mutText)
     return Color3.fromRGB(251, 146, 60)
 end
 
+-- ความหายากของ Mutation (ยิ่งเลขสูงยิ่งเก็บก่อน) อิงจาก Tier S > A > B > C
+local getMutationRank
+do
+local MUTATION_RANKS = {
+    { key = "divine",   rank = 100, tier = "S" },
+    { key = "choc",     rank = 95,  tier = "S" },
+    { key = "dark",     rank = 90,  tier = "A" }, -- Dark Matter
+    { key = "void",     rank = 88,  tier = "A" },
+    { key = "volcan",   rank = 86,  tier = "A" },
+    { key = "rainbow",  rank = 84,  tier = "A" },
+    { key = "toxic",    rank = 70,  tier = "B" },
+    { key = "electric", rank = 68,  tier = "B" },
+    { key = "diamond",  rank = 66,  tier = "B" },
+    { key = "shiny",    rank = 50,  tier = "C" },
+    { key = "gold",     rank = 48,  tier = "C" },
+    { key = "froz",     rank = 46,  tier = "C" },
+    { key = "wet",      rank = 44,  tier = "C" },
+}
+
+-- คืนค่า rank, tier ของสถานะ (ไม่รู้จัก = 10, "?")
+getMutationRank = function(mutText)
+    if not mutText then return 0, "-" end
+    local m = tostring(mutText):lower()
+    for _, r in ipairs(MUTATION_RANKS) do
+        if m:find(r.key, 1, true) then
+            return r.rank, r.tier
+        end
+    end
+    return 10, "?"
+end
+end
+
 local function removeTreeESP(tree)
     local entry = espEntries[tree]
     if entry then
@@ -965,7 +1054,8 @@ local function updateESP()
 
                         entry.highlight.Adornee = tree
                         entry.billboard.Adornee = part
-                        entry.label.Text = string.format("[%s] %s (%s) • %dm", mut, tree.Name, zone.Name, distNum)
+                        local _, tier = getMutationRank(mut)
+                        entry.label.Text = string.format("%s | [%s] %s (%s) • %dm", tier, mut, tree.Name, zone.Name, distNum)
                     end
                 end
             end
@@ -1216,6 +1306,7 @@ local function getClosestTree(mutatedOnly)
 
     local bestMutTree, bestMutPart, bestMutZone, bestMutName = nil, nil, nil, nil
     local minMutDist = math.huge
+    local bestMutRank = -1
 
     local bestNormTree, bestNormPart, bestNormZone = nil, nil, nil
     local minNormDist = math.huge
@@ -1231,7 +1322,10 @@ local function getClosestTree(mutatedOnly)
                         local dist = (hrp.Position - part.Position).Magnitude
                         local mut = (mutatedOnly or prioritizeMutated) and getTreeMutation(tree) or nil
                         if mut then
-                            if dist < minMutDist then
+                            -- เลือกต้นที่ "หายากสุด" ก่อน ถ้าหายากเท่ากันค่อยเลือกต้นที่ใกล้สุด
+                            local rank = getMutationRank(mut)
+                            if rank > bestMutRank or (rank == bestMutRank and dist < minMutDist) then
+                                bestMutRank = rank
                                 minMutDist = dist
                                 bestMutTree = tree
                                 bestMutPart = part
@@ -1430,7 +1524,7 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
         local pathTarget, pathTime = nil, 0
         local pathFailed = false
         local pathSizeIdx = 1
-        local STEP = 0.1
+        local STEP = 0.05 -- อัปเดตทิศบ่อยขึ้น = เลี้ยวลื่นขึ้น
 
         -- ตรวจติด 2 แบบ: (1) ยืนนิ่งอยู่กับที่ (2) ขยับไปมาแต่ไม่เข้าใกล้เป้าเลย
         local lastPos = hrp.Position
@@ -1489,7 +1583,7 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
 
             local moveGoal = targetPos
             if waypoints then
-                while wpIndex <= #waypoints and flatDist2(curHrp.Position, waypoints[wpIndex].Position) < 2.5 do
+                while wpIndex <= #waypoints and flatDist2(curHrp.Position, waypoints[wpIndex].Position) < 3 do
                     wpIndex = wpIndex + 1
                 end
                 local wp = waypoints[wpIndex]
@@ -1497,6 +1591,19 @@ local function moveToTarget(getTargetPosFn, stopDist, maxTime, currentRun, valid
                     moveGoal = wp.Position
                     if wp.Action == Enum.PathWaypointAction.Jump then
                         curHum.Jump = true
+                    else
+                        -- มองไกล: เล็งไปที่ waypoint ไกลสุด (ไม่เกิน 18 stud) ที่ไม่มีอะไรบัง
+                        -- ตัวจะวิ่งเป็นเส้นต่อเนื่อง ไม่ชะลอ/หยุดทุกจุดเล็กๆ
+                        local rayParams = makeCharRayParams()
+                        local from = curHrp.Position - Vector3.new(0, 1, 0)
+                        for j = wpIndex + 1, math.min(wpIndex + 7, #waypoints) do
+                            local w = waypoints[j]
+                            if w.Action == Enum.PathWaypointAction.Jump then break end
+                            if flatDist2(curHrp.Position, w.Position) > 18 then break end
+                            local to = Vector3.new(w.Position.X, from.Y, w.Position.Z)
+                            if workspace:Raycast(from, to - from, rayParams) then break end
+                            moveGoal = w.Position
+                        end
                     end
                 end
             elseif fallbackGoalFn then
@@ -1767,7 +1874,12 @@ local function findAnyFruitInSelectedZones()
                         local dist = (hrp.Position - part.Position).Magnitude
                         local info = { fruit = fruit, part = part, zone = matchedZone, mut = mut, size = size, dist = dist }
                         if mut then
-                            if not bestMut or dist < bestMut.dist then bestMut = info end
+                            -- ผลติดสถานะ: หายากสุดก่อน แล้วค่อยดูระยะ
+                            info.rank = getMutationRank(mut)
+                            if not bestMut or info.rank > bestMut.rank
+                                or (info.rank == bestMut.rank and dist < bestMut.dist) then
+                                bestMut = info
+                            end
                         else
                             if not bestOther or dist < bestOther.dist then bestOther = info end
                         end
@@ -2396,7 +2508,7 @@ end
 
 -- วาร์ปกลับบ้านไปตี TrainingLog เพิ่ม STR จนกว่าจะมีต้นไม้ติดสถานะเกิดใหม่
 local function trainStrAtBase(travelRemote, currentRun, treeChop)
-    setStatus("No mutated trees -> Going Base...", Color3.fromRGB(167, 139, 250))
+    setStatus((mutatedStrMode and "No mutated trees" or "No trees left") .. " -> Going Base...", Color3.fromRGB(167, 139, 250))
 
     -- [1] กลับบ้านก่อนเสมอ (remote -> ถ้าไม่วาร์ปกดปุ่ม Base บนจอ)
     local atBase = travelToBase(travelRemote, currentRun)
@@ -2442,7 +2554,7 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
 
     local lastCheck = 0
     local lastSwing = 0
-    while isFarming and currentRun == farmRunId and screenGui.Parent and mutatedStrMode do
+    while isFarming and currentRun == farmRunId and screenGui.Parent do
         local char, curHrp, curHum = getCharacterParts()
         if not char or not curHrp or not curHum or curHum.Health <= 0 then
             task.wait(0.4)
@@ -2498,11 +2610,12 @@ local function trainStrAtBase(travelRemote, currentRun, treeChop)
         -- (ถ้าเป็นกลางคืนและที่กั้นยังไม่เปิด จะตีต่อที่บ้านไปเรื่อยๆ ไม่กลับไปโซนต้นไม้)
         if now - lastCheck >= 1.5 and not getNightBarrierText() then
             lastCheck = now
-            local hasMutTree = getClosestTree(true)
+            -- โหมด Mutation: รอต้นติดสถานะ / โหมด Normal: รอต้นไม้ธรรมดาเกิดใหม่
+            local hasMutTree = getClosestTree(mutatedStrMode)
             local hasFruit = autoCollectFruit and findAnyFruitInSelectedZones() or nil
             if hasMutTree or hasFruit then
                 isTrainingStr = false
-                setStatus("Mutated tree found! Back to Trees...", Color3.fromRGB(251, 191, 36))
+                setStatus(hasMutTree and "Trees ready! Back to Trees..." or "Fruit found! Back to Trees...", Color3.fromRGB(251, 191, 36))
                 if travelRemote then
                     pcall(function()
                         travelRemote:FireServer("Trees")
@@ -2668,7 +2781,15 @@ local function startFarmLoop()
             end
 
             -- [1] ผลไม้ติดสถานะเก็บก่อนเสมอ (โหมด Normal Farm เก็บผลที่ผ่านตัวกรองก่อนทุกผล)
-            if fruitObj and fruitPart and (fruitMut or not mutatedStrMode) then
+            -- (ถ้ามีต้นไม้ที่สถานะหายากกว่าผลบนพื้น -> ไปตัดต้นที่แรร์กว่าก่อน)
+            local rarerTreeFirst = false
+            if fruitObj and fruitMut and mutatedStrMode then
+                local t, _, _, tm = getClosestTree(true)
+                if t and tm and getMutationRank(tm) > getMutationRank(fruitMut) then
+                    rarerTreeFirst = true
+                end
+            end
+            if fruitObj and fruitPart and (fruitMut or not mutatedStrMode) and not rarerTreeFirst then
                 goCollectFruit(fruitObj, fruitPart, fruitZone, fruitMut, fruitSize)
                 continue
             end
@@ -2715,6 +2836,7 @@ local function startFarmLoop()
                     local startHP = tree:GetAttribute("Health") or tree:GetAttribute("HP")
                     local choppedDown = false
                     local lostMutation = false
+                    local lastRarerCheck = os.clock()
                     local chopTreePos = part.Position
 
                     -- จำผลไม้ที่มีอยู่แล้วก่อนตัด จะได้รู้ว่าลูกไหน "หล่นจากต้นนี้"
@@ -2764,6 +2886,18 @@ local function startFarmLoop()
                         end
 
                         local elapsed = os.clock() - chopStart
+
+                        -- ทุก 2 วิ: มีต้นที่ "หายากกว่า" ต้นนี้โผล่มาไหม -> ทิ้งต้นนี้ไปตัดต้นที่แรร์กว่าก่อน
+                        if (mutatedStrMode or prioritizeMutated) and os.clock() - lastRarerCheck >= 2 then
+                            lastRarerCheck = os.clock()
+                            local myRank = mutName and getMutationRank(mutName) or 0
+                            local otherTree, _, _, otherMut = getClosestTree(true)
+                            if otherTree and otherTree ~= tree and otherMut and getMutationRank(otherMut) > myRank then
+                                setStatus("Rarer found: [" .. otherMut .. "] -> switching", Color3.fromRGB(232, 121, 249))
+                                break
+                            end
+                        end
+
                         -- หากตัดไป 4 วิแล้วเลือดต้นไม้ไม่ลดเลย แสดงว่าแรงยังไม่พอ ให้ข้ามต้นนี้
                         if type(startHP) == "number" and elapsed >= 4 then
                             local curHP = tree:GetAttribute("Health") or tree:GetAttribute("HP")
@@ -2816,14 +2950,10 @@ local function startFarmLoop()
                 -- [3] ไม่มีต้นติดสถานะ -> ไปเก็บผลใหญ่ที่ผ่านตัวกรอง
                 goCollectFruit(fruitObj, fruitPart, fruitZone, fruitMut, fruitSize)
             else
-                -- [4] ไม่มีอะไรให้ทำ -> ถ้าเปิดโหมด Mutated -> Str ให้กลับบ้านไปตี TrainingLog เพิ่ม STR
-                if mutatedStrMode then
-                    trainStrAtBase(travelRemote, currentRun, treeChop)
-                    isTrainingStr = false
-                else
-                    setStatus("Waiting trees (" .. zoneList[selectedZoneIdx] .. ")...", Color3.fromRGB(245, 158, 11))
-                    task.wait(0.5)
-                end
+                -- [4] ไม่มีต้นไม้/ผลไม้ให้ทำ (ทุกโหมด) -> กลับบ้านไปตี TrainingLog เพิ่ม STR
+                -- จนกว่าต้นไม้จะเกิดใหม่ แล้วค่อยกลับมาฟาร์มต่อ
+                trainStrAtBase(travelRemote, currentRun, treeChop)
+                isTrainingStr = false
             end
 
             task.wait(0.05)
@@ -2847,6 +2977,7 @@ local function setFarmingState(state)
         tweenProp(toggleStroke, { Color = Color3.fromRGB(248, 113, 113) })
         setStatus("Status: Idle", Color3.fromRGB(148, 163, 184))
     end
+    if saveConfig then saveConfig() end -- เซฟสถานะ Auto Farm (รวมกด F6)
 end
 
 local function applyWalkSpeedValue(newSpeed)
@@ -2858,13 +2989,61 @@ end
 ----------------------------------------------------------------------
 -- ปุ่มควบคุม UI
 ----------------------------------------------------------------------
-minBtn.MouseButton1Click:Connect(function()
+----------------------------------------------------------------------
+-- Save Config: เซฟทุกครั้งที่กดปุ่ม/เปลี่ยนค่า -> รันสคริปต์ครั้งหน้าโหลดกลับมาเหมือนเดิม
+----------------------------------------------------------------------
+local HttpService = game:GetService("HttpService")
+local CONFIG_FILE = "AutoChopStr_Config.json"
+local canSaveFiles = type(writefile) == "function" and type(readfile) == "function"
+
+saveConfig = function()
+    if configLoading or not canSaveFiles or not screenGui.Parent then return end
+    local data = {
+        mutatedStrMode = mutatedStrMode,
+        zone = zoneList[selectedZoneIdx],
+        autoFarm = isFarming,
+        useWalkMode = useWalkMode,
+        autoEquip = autoEquip,
+        autoCollectFruit = autoCollectFruit,
+        usePathfinding = usePathfinding,
+        walkSpeedEnabled = walkSpeedEnabled,
+        targetWalkSpeed = targetWalkSpeed,
+        prioritizeMutated = prioritizeMutated,
+        espEnabled = espEnabled,
+        fruitFilterMode = fruitFilterMode,
+        minFruitSize = minFruitSize,
+        lowGfxEnabled = lowGfxEnabled,
+        no3dEnabled = no3dEnabled,
+        carrySpeedEnabled = carrySpeedEnabled,
+        carryWalkSpeed = carryWalkSpeed,
+        autoSwingEnabled = autoSwingEnabled,
+        customSpotSet = customSpotSet,
+        returnSpot = (customSpotSet and safeReturnPos) and { safeReturnPos.X, safeReturnPos.Y, safeReturnPos.Z } or nil,
+        framePos = { frame.Position.X.Scale, frame.Position.X.Offset, frame.Position.Y.Scale, frame.Position.Y.Offset },
+        minimized = isMinimized,
+    }
+    pcall(function()
+        writefile(CONFIG_FILE, HttpService:JSONEncode(data))
+    end)
+end
+
+-- ผูกปุ่ม: เก็บฟังก์ชันไว้ (ใช้ตอนโหลด config) + เซฟหลังกดทุกครั้ง
+local clickHandlers = {}
+local function onClick(btn, fn)
+    clickHandlers[btn] = fn
+    btn.MouseButton1Click:Connect(function()
+        fn()
+        if saveConfig then saveConfig() end
+    end)
+end
+
+onClick(minBtn, function()
     isMinimized = not isMinimized
     minBtn.Text = isMinimized and "+" or "-"
     tweenProp(frame, { Size = UDim2.new(0, 276, 0, isMinimized and 40 or 562) }, 0.2)
 end)
 
-farmModeBtn.MouseButton1Click:Connect(function()
+onClick(farmModeBtn, function()
     mutatedStrMode = not mutatedStrMode
     if mutatedStrMode then
         farmModeBtn.Text = "Mode: Mutated -> Train Str"
@@ -2881,7 +3060,7 @@ farmModeBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-prevZoneBtn.MouseButton1Click:Connect(function()
+onClick(prevZoneBtn, function()
     refreshZoneList()
     selectedZoneIdx = selectedZoneIdx - 1
     if selectedZoneIdx < 1 then
@@ -2890,7 +3069,7 @@ prevZoneBtn.MouseButton1Click:Connect(function()
     zoneLabel.Text = zoneList[selectedZoneIdx]
 end)
 
-nextZoneBtn.MouseButton1Click:Connect(function()
+onClick(nextZoneBtn, function()
     refreshZoneList()
     selectedZoneIdx = selectedZoneIdx + 1
     if selectedZoneIdx > #zoneList then
@@ -2899,11 +3078,11 @@ nextZoneBtn.MouseButton1Click:Connect(function()
     zoneLabel.Text = zoneList[selectedZoneIdx]
 end)
 
-toggleBtn.MouseButton1Click:Connect(function()
+onClick(toggleBtn, function()
     setFarmingState(not isFarming)
 end)
 
-moveModeBtn.MouseButton1Click:Connect(function()
+onClick(moveModeBtn, function()
     useWalkMode = not useWalkMode
     if useWalkMode then
         moveModeBtn.Text = "Move: Walk"
@@ -2916,7 +3095,7 @@ moveModeBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-equipBtn.MouseButton1Click:Connect(function()
+onClick(equipBtn, function()
     autoEquip = not autoEquip
     if autoEquip then
         equipBtn.Text = "Auto Equip: ON"
@@ -2929,7 +3108,7 @@ equipBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-fruitBtn.MouseButton1Click:Connect(function()
+onClick(fruitBtn, function()
     autoCollectFruit = not autoCollectFruit
     if autoCollectFruit then
         fruitBtn.Text = "Auto Fruit: ON"
@@ -2942,7 +3121,7 @@ fruitBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-setSpotBtn.MouseButton1Click:Connect(function()
+onClick(setSpotBtn, function()
     local _, hrp = getCharacterParts()
     if hrp then
         safeReturnPos = hrp.Position
@@ -2957,7 +3136,7 @@ setSpotBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-noclipBtn.MouseButton1Click:Connect(function()
+onClick(noclipBtn, function()
     usePathfinding = not usePathfinding
     if usePathfinding then
         noclipBtn.Text = "Path: ON"
@@ -2970,7 +3149,7 @@ noclipBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-speedToggleBtn.MouseButton1Click:Connect(function()
+onClick(speedToggleBtn, function()
     walkSpeedEnabled = not walkSpeedEnabled
     if walkSpeedEnabled then
         speedToggleBtn.Text = "Spd: ON"
@@ -2985,11 +3164,11 @@ speedToggleBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-speedMinusBtn.MouseButton1Click:Connect(function()
+onClick(speedMinusBtn, function()
     applyWalkSpeedValue(targetWalkSpeed - 4)
 end)
 
-speedPlusBtn.MouseButton1Click:Connect(function()
+onClick(speedPlusBtn, function()
     applyWalkSpeedValue(targetWalkSpeed + 4)
 end)
 
@@ -3137,7 +3316,7 @@ local function applyCarrySpeedValue(v)
     carryInput.Text = tostring(carryWalkSpeed)
 end
 
-autoSwingBtn.MouseButton1Click:Connect(function()
+onClick(autoSwingBtn, function()
     autoSwingEnabled = not autoSwingEnabled
     if autoSwingEnabled then
         autoSwingBtn.Text = "Auto Swing (Axe): ON"
@@ -3150,17 +3329,17 @@ autoSwingBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-carryToggleBtn.MouseButton1Click:Connect(function()
+onClick(carryToggleBtn, function()
     carrySpeedEnabled = not carrySpeedEnabled
     carryToggleBtn.Text = carrySpeedEnabled and "ON" or "OFF"
     tweenProp(carryToggleBtn, { BackgroundColor3 = carrySpeedEnabled and Color3.fromRGB(22, 163, 74) or Color3.fromRGB(45, 49, 62) })
 end)
 
-carryMinusBtn.MouseButton1Click:Connect(function()
+onClick(carryMinusBtn, function()
     applyCarrySpeedValue(carryWalkSpeed - 2)
 end)
 
-carryPlusBtn.MouseButton1Click:Connect(function()
+onClick(carryPlusBtn, function()
     applyCarrySpeedValue(carryWalkSpeed + 2)
 end)
 
@@ -3169,11 +3348,11 @@ carryInput.FocusLost:Connect(function()
     applyCarrySpeedValue(num or carryWalkSpeed)
 end)
 
-lowGfxBtn.MouseButton1Click:Connect(function()
+onClick(lowGfxBtn, function()
     setLowGfx(not lowGfxEnabled)
 end)
 
-no3dBtn.MouseButton1Click:Connect(function()
+onClick(no3dBtn, function()
     setNo3d(not no3dEnabled)
 end)
 
@@ -3183,7 +3362,7 @@ local FRUIT_FILTER_COLORS = {
     { bg = Color3.fromRGB(45, 49, 62), stroke = Color3.fromRGB(75, 80, 98) },
 }
 
-fruitFilterBtn.MouseButton1Click:Connect(function()
+onClick(fruitFilterBtn, function()
     fruitFilterMode = fruitFilterMode % #FRUIT_FILTER_NAMES + 1
     fruitFilterBtn.Text = FRUIT_FILTER_NAMES[fruitFilterMode]
     tweenProp(fruitFilterBtn, { BackgroundColor3 = FRUIT_FILTER_COLORS[fruitFilterMode].bg })
@@ -3201,11 +3380,11 @@ local function applyMinFruitSize(newSize)
     end
 end
 
-sizeMinusBtn.MouseButton1Click:Connect(function()
+onClick(sizeMinusBtn, function()
     applyMinFruitSize(minFruitSize - 1)
 end)
 
-sizePlusBtn.MouseButton1Click:Connect(function()
+onClick(sizePlusBtn, function()
     applyMinFruitSize(minFruitSize + 1)
 end)
 
@@ -3218,7 +3397,7 @@ sizeInput.FocusLost:Connect(function()
     end
 end)
 
-mutatedBtn.MouseButton1Click:Connect(function()
+onClick(mutatedBtn, function()
     prioritizeMutated = not prioritizeMutated
     if prioritizeMutated then
         mutatedBtn.Text = "Mutated 1st: ON"
@@ -3231,7 +3410,7 @@ mutatedBtn.MouseButton1Click:Connect(function()
     end
 end)
 
-espBtn.MouseButton1Click:Connect(function()
+onClick(espBtn, function()
     espEnabled = not espEnabled
     if espEnabled then
         espBtn.Text = "ESP: ON"
@@ -3258,7 +3437,7 @@ keyConn = UserInputService.InputBegan:Connect(function(input)
     end
 end)
 
-closeBtn.MouseButton1Click:Connect(function()
+onClick(closeBtn, function()
     setFarmingState(false)
     walkSpeedEnabled = false
     espEnabled = false
@@ -3276,8 +3455,123 @@ closeBtn.MouseButton1Click:Connect(function()
     if steppedConn then
         steppedConn:Disconnect()
     end
+    if boostConn then
+        boostConn:Disconnect()
+    end
     if keyConn then
         keyConn:Disconnect()
     end
     screenGui:Destroy()
 end)
+
+----------------------------------------------------------------------
+-- โหลด Config ที่เซฟไว้ (รันสคริปต์ครั้งหน้าจะได้ค่าเหมือนเดิม)
+----------------------------------------------------------------------
+do
+-- ช่องพิมพ์ตัวเลข: เซฟหลังพิมพ์เสร็จด้วย
+for _, box in ipairs({ speedInput, sizeInput, carryInput }) do
+    box.FocusLost:Connect(function()
+        task.defer(function()
+            if saveConfig then saveConfig() end
+        end)
+    end)
+end
+
+-- จำตำแหน่งหน้าต่างหลังลาก
+local framePosSaveToken = 0
+frame:GetPropertyChangedSignal("Position"):Connect(function()
+    framePosSaveToken = framePosSaveToken + 1
+    local token = framePosSaveToken
+    task.delay(1, function()
+        if token == framePosSaveToken and saveConfig then saveConfig() end
+    end)
+end)
+
+local function loadConfig()
+    if not canSaveFiles then
+        setStatus("Config: executor has no writefile (not saved)", Color3.fromRGB(245, 158, 11))
+        return
+    end
+    local okRead, raw = pcall(function()
+        if type(isfile) == "function" and not isfile(CONFIG_FILE) then return nil end
+        return readfile(CONFIG_FILE)
+    end)
+    if not okRead or not raw or raw == "" then return end
+    local okJson, data = pcall(function() return HttpService:JSONDecode(raw) end)
+    if not okJson or type(data) ~= "table" then return end
+
+    configLoading = true
+
+    -- ปุ่มเปิด/ปิด: ถ้าค่าที่เซฟไม่ตรงกับตอนนี้ ให้กดสลับ 1 ครั้ง (UI จะเปลี่ยนสีตามเอง)
+    local function syncToggle(saved, current, btn)
+        if type(saved) == "boolean" and saved ~= current and clickHandlers[btn] then
+            pcall(clickHandlers[btn])
+        end
+    end
+    syncToggle(data.mutatedStrMode, mutatedStrMode, farmModeBtn)
+    syncToggle(data.useWalkMode, useWalkMode, moveModeBtn)
+    syncToggle(data.autoEquip, autoEquip, equipBtn)
+    syncToggle(data.autoCollectFruit, autoCollectFruit, fruitBtn)
+    syncToggle(data.usePathfinding, usePathfinding, noclipBtn)
+    syncToggle(data.walkSpeedEnabled, walkSpeedEnabled, speedToggleBtn)
+    syncToggle(data.prioritizeMutated, prioritizeMutated, mutatedBtn)
+    syncToggle(data.espEnabled, espEnabled, espBtn)
+    syncToggle(data.lowGfxEnabled, lowGfxEnabled, lowGfxBtn)
+    syncToggle(data.no3dEnabled, no3dEnabled, no3dBtn)
+    syncToggle(data.carrySpeedEnabled, carrySpeedEnabled, carryToggleBtn)
+    syncToggle(data.autoSwingEnabled, autoSwingEnabled, autoSwingBtn)
+
+    -- ตัวเลข
+    if type(data.targetWalkSpeed) == "number" then applyWalkSpeedValue(data.targetWalkSpeed) end
+    if type(data.minFruitSize) == "number" then applyMinFruitSize(data.minFruitSize) end
+    if type(data.carryWalkSpeed) == "number" then applyCarrySpeedValue(data.carryWalkSpeed) end
+
+    -- ตัวกรองผลไม้ (กดวนจนตรง)
+    if type(data.fruitFilterMode) == "number" then
+        for _ = 1, #FRUIT_FILTER_NAMES do
+            if fruitFilterMode == data.fruitFilterMode then break end
+            pcall(clickHandlers[fruitFilterBtn])
+        end
+    end
+
+    -- โซน
+    if type(data.zone) == "string" then
+        refreshZoneList()
+        for i, name in ipairs(zoneList) do
+            if name == data.zone then
+                selectedZoneIdx = i
+                zoneLabel.Text = name
+                break
+            end
+        end
+    end
+
+    -- จุด Return Spot ที่ตั้งเอง
+    if data.customSpotSet and type(data.returnSpot) == "table" and #data.returnSpot == 3 then
+        safeReturnPos = Vector3.new(data.returnSpot[1], data.returnSpot[2], data.returnSpot[3])
+        customSpotSet = true
+    end
+
+    -- ตำแหน่งหน้าต่าง + ย่อหน้าต่าง
+    if type(data.framePos) == "table" and #data.framePos == 4 then
+        frame.Position = UDim2.new(data.framePos[1], data.framePos[2], data.framePos[3], data.framePos[4])
+    end
+    if data.minimized == true and not isMinimized then
+        pcall(clickHandlers[minBtn])
+    end
+
+    configLoading = false
+    setStatus("Config loaded", Color3.fromRGB(34, 197, 94))
+
+    -- เปิด Auto Farm ต่อ (ถ้าตอนเซฟเปิดอยู่)
+    if data.autoFarm == true and not isFarming then
+        task.delay(1, function()
+            if screenGui.Parent and not isFarming then
+                setFarmingState(true)
+            end
+        end)
+    end
+end
+
+loadConfig()
+end
